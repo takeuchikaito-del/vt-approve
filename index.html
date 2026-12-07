@@ -29,7 +29,8 @@ async function load() {
     const r = await fetch(FUNC + "?t=" + encodeURIComponent(t));
     const a = await r.json();
     if (!r.ok) { box.innerHTML = '<p class="err">' + esc(a.error) + '</p>'; return; }
-    const head = '<div class="row"><span class="label">内容</span><br>' + esc(a.what).replace(/\n/g, "<br>") + '</div>' +
+    const bn = a.banner ? '<div class="row"><span class="label">配信するバナー</span><br><img src="' + a.banner.src + '" alt="バナー" style="width:100%;max-width:480px;border-radius:8px;margin-top:6px"></div>' : '<div class="row"><span class="label">配信するバナー</span><br><span class="err">この案件のバナーがまだありません（承認しても出稿は止まります）</span></div>';
+    const head = bn + '<div class="row"><span class="label">内容</span><br>' + esc(a.what).replace(/\n/g, "<br>") + '</div>' +
       '<div class="row"><span class="label">金額（総額）</span><br>' + (a.amount != null ? Number(a.amount).toLocaleString() + " 円" : "未定") + '</div>' +
       '<div class="row"><span class="label">配信開始</span><br>' + fmt(a.start_at) + '</div>' +
       '<div class="row"><span class="label">リンクの期限</span><br>' + fmt(a.expires_at) + '</div>';
