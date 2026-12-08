@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="ja" translate="no">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="google" content="notranslate">
+<title>LPの承認</title>
+<style>
+:root{--ink:#1b1f24;--sub:#5d6670;--line:#dfe3e8;--bg:#f5f6f8;--main:#1d6fe8;--ok:#1d9e75;--ng:#c2412d}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif;color:var(--ink);background:var(--bg);line-height:1.7}
+main{max-width:980px;margin:0 auto;padding:20px 14px 80px}
+h1{font-size:20px;margin:6px 0 4px}
+.hint{font-size:13px;color:var(--sub)}
+.card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:16px;margin:14px 0}
+.cands{display:flex;gap:12px;overflow-x:auto;padding:4px 2px 12px;scroll-snap-type:x mandatory}
+.c{flex:none;width:min(44vw,230px);scroll-snap-align:start;border:3px solid var(--line);border-radius:12px;padding:6px;background:#fff;cursor:pointer}
+.c.on{border-color:var(--ok);box-shadow:0 0 0 3px rgba(29,158,117,.25)}
+.c .win{height:420px;overflow:hidden;border-radius:8px;background:#eee}
+.c img{width:100%;display:block}
+.c b{display:block;margin-top:6px}
+.c .s{font-size:12px;color:var(--sub)}
+.c .pick{font-weight:700;color:var(--ok);font-size:13px;min-height:20px}
+.link{font-size:13px;color:var(--main);text-decoration:underline;background:none;border:0;padding:2px 0;cursor:pointer}
+.big{font-size:26px;font-weight:800}
+input{font-size:20px;padding:8px;width:150px;letter-spacing:4px;border:1px solid var(--line);border-radius:8px}
+.btn{font:inherit;font-size:16px;font-weight:700;border:0;border-radius:10px;padding:12px 22px;cursor:pointer;margin:8px 8px 0 0}
+.ok{background:var(--ok);color:#fff}.ng{background:#eef0f3;color:var(--ink)}
+.msg{font-weight:700;margin-top:10px}.err{color:var(--ng)}.good{color:var(--ok)}
+#full{position:fixed;inset:0;background:rgba(0,0,0,.85);overflow:auto;display:none;z-index:9}
+#full img{width:min(100%,430px);display:block;margin:56px auto 30px}
+#full button{position:fixed;top:10px;right:10px}
+.one{max-width:430px;margin:0 auto}
+.one img{width:100%;border-radius:10px;border:1px solid var(--line)}
+</style>
+</head>
+<body>
+<main>
+<div id="box">読み込み中…</div>
+</main>
+<div id="full"><button class="btn ng" onclick="closeFull()">閉じる</button><img id="fullimg" alt="LPの全体"></div>
+<script>
+const FUNC = "https://xalyazxlwseojzjihrbx.supabase.co/functions/v1/lp";
+const t = new URLSearchParams(location.search).get("t") || "";
+const box = document.getElementById("box");
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const yen = n => Number(n).toLocaleString("ja-JP") + "円";
+let A = null, pick = null;
+async function load() {
+  try {
+    const r = await fetch(FUNC + "?t=" + encodeURIComponent(t));
+    A = await r.json();
+    if (!r.ok) { box.innerHTML = `<p class="err">${esc(A.error)}</p>`; return; }
+    const p = A.project || {};
+    let head = `<div class="hint">${esc(p.no)}　${esc(p.client || "")}</div><h1>${esc(p.name)}</h1>`;
+    let body = "";
+    if (A.kind === "design") {
+      head += `<p class="hint">LPを4案作りました。タップで1つ選んで承認してください。「全体を見る」で上から下まで確認できます。AIの点数は参考です。</p>`;
+      body = `<div class="card"><div class="cands">${A.candidates.map(c => `<div class="c${A.chosen_no === c.no ? " on" : ""}" id="c${c.no}" onclick="choose(${c.no})"><div class="win"><img src="${c.src}" alt="案${c.no}"></div><b>案${c.no}</b><div class="s">${esc(c.label)}<br>AIの参考点 ${c.score ?? "-"}点</div><button class="link" onclick="event.stopPropagation();full(${c.no})">全体を見る</button><div class="pick"></div></div>`).join("")}</div></div>`;
+    } else if (A.kind === "revision") {
+      const c = A.candidates[0] || {};
+      head += `<p class="hint">修正版です。確認して承認すると、同じURLに反映します。</p>`;
+      body = `<div class="card one"><img src="${c.src}" alt="修正版"><button class="link" onclick="full(${c.no})">大きく見る</button></div>`;
+    } else if (A.kind === "domain") {
+      const d = A.payload || {};
+      head += `<p class="hint">このドメインを取得します。承認すると購入して、サーバーに追加し、LPを鍵付きで置くところまで自動で進めます。</p>`;
+      body = `<div class="card"><div class="big">${esc(d.domain)}</div><div>初年度 <b>${yen(d.price)}</b>${d.renew != null ? `　／　2年目以降 ${yen(d.renew)}/年` : ""}${d.campaign ? "（キャンペーン価格）" : ""}</div><div class="hint">支払いはXServerのプリペイド残高から引き落とされます。</div>${(d.skipped || []).length ? `<div class="hint" style="margin-top:8px">取れなかった候補：<br>${d.skipped.map(esc).join("<br>")}</div>` : ""}</div>`;
+    }
+    if (A.status !== "pending") { box.innerHTML = head + body + `<p class="msg">この件は、すでに「${A.status === "approved" ? "承認" : "差し戻し"}」済みです。</p>`; return; }
+    if (A.expired) { box.innerHTML = head + body + `<p class="msg err">リンクの期限が切れています。</p>`; return; }
+    const okLabel = A.kind === "domain" ? "取得する（購入）" : A.kind === "design" ? "この案で承認" : "承認する";
+    box.innerHTML = head + body + `<div class="card"><div>確認番号</div><input id="pin" type="password" inputmode="numeric" autocomplete="off"><div><button class="btn ok" onclick="decide('approve')">${okLabel}</button><button class="btn ng" onclick="decide('reject')">${A.kind === "domain" ? "見送る" : "差し戻す"}</button></div><p id="msg" class="msg"></p></div>`;
+  } catch (e) { box.innerHTML = '<p class="err">読み込みに失敗しました。通信状態を確認して開き直してください。</p>'; }
+}
+function choose(no) {
+  pick = no;
+  for (const c of A.candidates) { const el = document.getElementById("c" + c.no); el.classList.toggle("on", c.no === no); el.querySelector(".pick").textContent = c.no === no ? "✓ これを使う" : ""; }
+}
+function full(no) { const c = A.candidates.find(x => x.no === no); document.getElementById("fullimg").src = c.src; document.getElementById("full").style.display = "block"; }
+function closeFull() { document.getElementById("full").style.display = "none"; }
+async function decide(action) {
+  const pin = document.getElementById("pin").value.trim(), msg = document.getElementById("msg");
+  if (!pin) { msg.className = "msg err"; msg.textContent = "確認番号を入れてください"; return; }
+  if (action === "approve" && A.kind === "design" && !pick) { msg.className = "msg err"; msg.textContent = "使う案を1つ選んでください"; return; }
+  if (action === "approve" && A.kind === "domain" && !confirm(`${A.payload.domain} を ${yen(A.payload.price)} で取得します。よろしいですか？`)) return;
+  msg.className = "msg"; msg.textContent = "送信中…";
+  try {
+    const r = await fetch(FUNC, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action: "decide", t, pin, decision: action, no: pick }) });
+    const a = await r.json();
+    if (!r.ok) { msg.className = "msg err"; msg.textContent = a.error; return; }
+    const done = action === "approve"
+      ? (A.kind === "design" ? `案${a.no}で承認しました。次にドメインの空きと料金を調べて、LINE WORKSでお知らせします。` : A.kind === "domain" ? "承認しました。ドメインを取得して、LPを鍵付きで置くところまで進めます（数分〜数時間）。" : "承認しました。同じURLに反映します。")
+      : "差し戻しました。受付ページの「修正依頼」から直したい点を送ってください。";
+    box.innerHTML = `<div class="card"><p class="msg good">${done}</p></div>`;
+  } catch (e) { msg.className = "msg err"; msg.textContent = "送信に失敗しました。もう一度押してください。"; }
+}
+load();
+</script>
+</body>
+</html>

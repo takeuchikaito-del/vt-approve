@@ -1,0 +1,425 @@
+<!DOCTYPE html>
+<html lang="ja" translate="no">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="google" content="notranslate">
+<title>LP受付</title>
+<style>
+:root{--ink:#1b1f24;--sub:#5d6670;--line:#dfe3e8;--bg:#f5f6f8;--main:#1d6fe8;--ok:#1d9e75;--ng:#c2412d;--card:#fff}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif;color:var(--ink);background:var(--bg);line-height:1.7}
+header{background:#fff;border-bottom:1px solid var(--line);padding:14px 20px;display:flex;align-items:center;gap:12px;position:sticky;top:0;z-index:5}
+header b{font-size:17px}
+header button{margin-left:auto}
+main{max-width:860px;margin:0 auto;padding:20px 16px 80px}
+h1{font-size:22px;margin:8px 0 16px}
+h2{font-size:17px;margin:0 0 4px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px;margin:14px 0}
+.menu{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));margin-top:10px}
+.menu button{all:unset;cursor:pointer;background:#fff;border:1px solid var(--line);border-radius:16px;padding:22px 20px;display:block}
+.menu button:hover{border-color:var(--main);box-shadow:0 4px 18px rgba(29,111,232,.12)}
+.menu .n{font-size:13px;color:var(--main);font-weight:700}
+.menu .t{font-size:20px;font-weight:700;margin-top:4px}
+.menu .d{font-size:13px;color:var(--sub);margin-top:6px}
+label{display:block;font-weight:600;font-size:14px;margin:14px 0 4px}
+label small{font-weight:400;color:var(--sub);margin-left:6px}
+.req:after{content:"必須";font-size:11px;background:var(--ng);color:#fff;border-radius:4px;padding:1px 6px;margin-left:8px;vertical-align:2px}
+input[type=text],input[type=url],input[type=tel],input[type=date],input[type=password],input[type=search],select,textarea{width:100%;font:inherit;font-size:15px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:#fff}
+textarea{min-height:84px;resize:vertical}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.row3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px}
+@media (max-width:640px){.row2,.row3{grid-template-columns:1fr}}
+.hint{font-size:12.5px;color:var(--sub);margin-top:4px}
+.btn{font:inherit;font-size:15px;font-weight:700;border:0;border-radius:10px;padding:12px 22px;cursor:pointer;background:var(--main);color:#fff}
+.btn.ok{background:var(--ok)}.btn.ng{background:#eef0f3;color:var(--ink)}.btn.warn{background:var(--ng)}
+.btn:disabled{opacity:.5;cursor:default}
+.bar{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px;align-items:center}
+.types{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}
+.types label{margin:0;font-weight:400;border:1px solid var(--line);border-radius:12px;padding:10px 12px;cursor:pointer;display:flex;gap:8px;align-items:flex-start;font-size:13.5px}
+.types label b{display:block;font-size:14.5px}
+.types input{margin-top:5px}
+.thumbs{display:flex;gap:10px;flex-wrap:wrap;margin-top:8px}
+.thumbs figure{margin:0;width:110px;font-size:12px;color:var(--sub)}
+.thumbs img{width:110px;height:110px;object-fit:cover;border-radius:8px;border:1px solid var(--line);background:#fafafa}
+.msg{font-weight:700;margin-top:12px}.err{color:var(--ng)}.good{color:var(--ok)}
+.list{display:grid;gap:8px;margin-top:10px}
+.item{all:unset;cursor:pointer;border:1px solid var(--line);border-radius:12px;padding:12px 14px;background:#fff;display:flex;gap:12px;align-items:center}
+.item:hover{border-color:var(--main)}
+.item .no{font-weight:700;color:var(--main);font-size:13px;min-width:64px}
+.item .st{margin-left:auto;font-size:12px;background:#eef3fd;color:var(--main);border-radius:99px;padding:2px 10px;white-space:nowrap}
+fieldset{border:1px solid var(--line);border-radius:12px;padding:6px 14px 14px;margin:12px 0}
+legend{font-weight:700;padding:0 6px}
+.chg{background:#fff8e0 !important;border-color:#e7b400 !important}
+.pill{display:inline-block;font-size:12px;border-radius:99px;padding:2px 10px;background:#eef0f3;margin-left:6px}
+dialog{border:0;border-radius:16px;max-width:560px;width:92%;padding:22px}
+dialog::backdrop{background:rgba(0,0,0,.4)}
+.sum{max-height:50vh;overflow:auto;font-size:13.5px;background:var(--bg);border-radius:10px;padding:10px 14px;white-space:pre-wrap}
+.hide{display:none !important}
+</style>
+</head>
+<body>
+<header><b>LP受付</b><span id="who" class="hint"></span><button id="home" class="btn ng hide" onclick="go('menu')">メニューへ</button></header>
+<main>
+
+<!-- 確認番号 -->
+<section id="v-pin" class="card">
+  <h1>確認番号を入れてください</h1>
+  <input id="pin" type="password" inputmode="numeric" autocomplete="off" style="max-width:240px">
+  <div class="bar"><button class="btn" onclick="login()">入る</button></div>
+  <p id="pin-msg" class="msg"></p>
+</section>
+
+<!-- メニュー -->
+<section id="v-menu" class="hide">
+  <h1>何をしますか？</h1>
+  <div class="menu">
+    <button onclick="go('new')"><div class="n">①</div><div class="t">新規依頼</div><div class="d">お客様の情報を入れると、LPを4案作ってLINE WORKSに届けます</div></button>
+    <button onclick="go('fix')"><div class="n">②</div><div class="t">修正依頼</div><div class="d">案件名か案件番号で探して、直したい箇所をそのまま書き換えます</div></button>
+    <button onclick="openSheet()"><div class="n">③</div><div class="t">顧客管理</div><div class="d">案件名・案件番号・URLのスプレッドシートを開きます</div></button>
+  </div>
+</section>
+
+<!-- ① 新規依頼 -->
+<section id="v-new" class="hide">
+  <h1>① 新規依頼</h1>
+  <p class="hint">書けるところだけで大丈夫です。具体的に書くほど、お客様のイメージに近いLPになります。数字や実績は「本当に言えること」だけを書いてください（LPにそのまま載ります）。</p>
+  <form id="f-new" onsubmit="return false">
+  <div class="card">
+    <h2>1. 基本</h2>
+    <div class="row2">
+      <div><label class="req">案件名</label><input type="text" name="project_name" placeholder="例：田中内装 リフォーム集客LP"></div>
+      <div><label class="req">お客様名（会社・店舗名）</label><input type="text" name="client" placeholder="例：株式会社田中内装"></div>
+    </div>
+    <div class="row2">
+      <div><label class="req">業種</label><input type="text" name="industry" placeholder="例：住宅リフォーム"></div>
+      <div><label class="req">LPの目的</label><select name="goal"><option>集客・来店</option><option>問い合わせ・見積もり</option><option>予約</option><option>採用</option><option>資料請求</option><option>商品購入</option><option>その他</option></select></div>
+    </div>
+    <label>LP上で見せる名前（ブランド名・屋号）<small>短い表記。空なら会社名から作ります</small></label><input type="text" name="brand" placeholder="例：田中内装">
+  </div>
+
+  <div class="card">
+    <h2>2. 誰に向けるか</h2>
+    <div class="row3">
+      <div><label>年齢層</label><input type="text" name="target_age" placeholder="例：30〜50代"></div>
+      <div><label>性別</label><select name="target_gender"><option>指定なし</option><option>女性が中心</option><option>男性が中心</option></select></div>
+      <div><label>地域</label><input type="text" name="area" placeholder="例：熊本市とその周辺"></div>
+    </div>
+    <label>どんな悩み・欲しいものを持つ人か</label><textarea name="target_pain" placeholder="例：築20年の家の水回りが古くなってきたが、どこに頼めばいいか分からない"></textarea>
+  </div>
+
+  <div class="card">
+    <h2>3. 商品・サービス</h2>
+    <label class="req">何を提供しているか</label><textarea name="service" placeholder="例：キッチン・浴室・トイレのリフォーム。現地調査と見積もりは無料"></textarea>
+    <label>選ばれる理由・強み<small>1行に1つ（最大5つ）</small></label><textarea name="strengths" placeholder="例：&#10;自社職人が施工（下請けに出さない）&#10;最短3日で工事完了&#10;10年保証"></textarea>
+    <label>数字で言える実績<small>LPに大きく載ります</small></label><textarea name="numbers" placeholder="例：施工実績 1,200件（2015年〜）&#10;口コミ評価 4.8"></textarea>
+    <label>料金・条件（給与・価格など）</label><textarea name="price" placeholder="例：トイレ交換 12万円〜（税込・工事費込み）"></textarea>
+    <label>キャンペーン・特典</label><input type="text" name="campaign" placeholder="例：今月のお問い合わせで見積もり当日お渡し">
+  </div>
+
+  <div class="card">
+    <h2>4. 信頼の材料</h2>
+    <label>お客様の声<small>実在するものだけ。1件ずつ空行で区切る</small></label><textarea name="voices" placeholder="例：&#10;対応が早く、3日で終わりました（50代・女性）"></textarea>
+    <label>資格・受賞・メディア掲載など</label><input type="text" name="credentials" placeholder="例：一級建築施工管理技士在籍">
+    <label>よくある質問<small>「Q：〜」「A：〜」の形で</small></label><textarea name="faq" placeholder="Q：見積もりだけでもいいですか？&#10;A：はい、無料です。"></textarea>
+    <label>1日の流れ・ご利用の流れ<small>あれば。「時間 内容」を1行ずつ</small></label><textarea name="flow_detail" placeholder="例：&#10;お問い合わせ → 現地調査（30分）→ お見積もり → 着工"></textarea>
+  </div>
+
+  <div class="card">
+    <h2>5. 申し込みボタン</h2>
+    <div class="row2">
+      <div><label class="req">ボタンの文言</label><input type="text" name="cta_label" placeholder="例：無料で見積もりを相談する"></div>
+      <div><label class="req">ボタンのリンク先URL</label><input type="url" name="cta_url" placeholder="https://line.me/R/ti/p/@…  または フォームのURL"></div>
+    </div>
+    <div class="row3">
+      <div><label>電話番号</label><input type="tel" name="tel"></div>
+      <div><label>営業時間</label><input type="text" name="hours" placeholder="例：9:00〜18:00（日曜休み）"></div>
+      <div><label>住所</label><input type="text" name="address"></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>6. 見た目</h2>
+    <label>デザインの型<small>迷ったら「おまかせ」</small></label>
+    <div class="types">
+      <label><input type="radio" name="style" value="おまかせ" checked><span><b>おまかせ</b>案件に合う型をAIが2つ選びます</span></label>
+      <label><input type="radio" name="style" value="popmax"><span><b>ポップ・元気</b>明るい色・切り抜き人物・ステッカー</span></label>
+      <label><input type="radio" name="style" value="bold"><span><b>大胆・エネルギッシュ</b>黒×黄×ピンク・巨大な文字</span></label>
+      <label><input type="radio" name="style" value="photo"><span><b>写真主導・上質</b>全面写真・明朝体・落ち着いた色</span></label>
+      <label><input type="radio" name="style" value="editorial"><span><b>雑誌風</b>縦書き見出し・写真コラージュ</span></label>
+      <label><input type="radio" name="style" value="organic"><span><b>やわらか</b>パステル・丸い形・やさしい</span></label>
+    </div>
+    <div class="row2">
+      <div><label>ブランドカラー<small>あれば</small></label><input type="text" name="brand_color" placeholder="例：#1f6f4a（深緑）"></div>
+      <div><label>雰囲気のキーワード</label><input type="text" name="mood" placeholder="例：清潔感・信頼・地元密着"></div>
+    </div>
+    <label>参考にしたいLPのURL</label><textarea name="refs" placeholder="1行に1つ"></textarea>
+    <label>使ってほしくない言葉・表現</label><input type="text" name="ng_words" placeholder="例：最安・No.1（根拠がないため）">
+  </div>
+
+  <div class="card">
+    <h2>7. 素材（あれば）</h2>
+    <p class="hint">お客様の実際の写真があると、そのまま使います（足りない分はAIが作ります）。スマホの写真をそのまま選んで大丈夫です（自動で小さくします）。</p>
+    <label>ロゴ</label><input type="file" accept="image/*" data-role="logo" onchange="pick(this,'n-logo',1)"><div id="n-logo" class="thumbs"></div>
+    <label>写真<small>最大5枚。1枚目がいちばん上の大きな写真になります</small></label><input type="file" accept="image/*" multiple data-role="photo" onchange="pick(this,'n-photo',5)"><div id="n-photo" class="thumbs"></div>
+  </div>
+
+  <div class="card">
+    <h2>8. 公開</h2>
+    <div class="row3">
+      <div><label class="req">希望ドメイン 第1希望</label><input type="text" name="domain1" placeholder="例：tanaka-reform.com"></div>
+      <div><label>第2希望</label><input type="text" name="domain2" placeholder="例：tanaka-naiso.jp"></div>
+      <div><label>第3希望</label><input type="text" name="domain3"></div>
+    </div>
+    <p class="hint">デザインを承認したあと、上から順に空きと年額を調べてLINE WORKSで確認します。承認するまで購入はしません。</p>
+    <div class="row2">
+      <div><label>会社名・所在地（ページの一番下の表記）</label><input type="text" name="footer" placeholder="例：株式会社田中内装 熊本県熊本市…"></div>
+      <div><label>公開希望日</label><input type="date" name="due"></div>
+    </div>
+    <label>注意書き<small>実績の数字の条件など</small></label><input type="text" name="disclaimer" placeholder="例：※施工件数は2015年からの累計です">
+    <label>その他、伝えておきたいこと</label><textarea name="memo"></textarea>
+  </div>
+  <div class="bar"><button class="btn" onclick="confirmNew()">内容を確認する</button><span id="new-msg" class="msg"></span></div>
+  </form>
+</section>
+
+<!-- ② 修正依頼 -->
+<section id="v-fix" class="hide">
+  <h1>② 修正依頼</h1>
+  <div class="card">
+    <label>案件名・案件番号・お客様名で探す</label>
+    <input id="q" type="search" placeholder="例：LP-0003 / 田中内装" oninput="searchSoon()">
+    <div id="results" class="list"></div>
+  </div>
+  <div id="proj" class="hide">
+    <div class="card" id="proj-head"></div>
+    <form id="f-fix" onsubmit="return false">
+      <div class="card" id="edit-box">
+        <h2>文言をそのまま書き換える</h2>
+        <p class="hint">今LPに載っている文言が入っています。直したい欄だけ書き換えてください（黄色くなった欄だけが反映されます）。</p>
+        <div id="fields"></div>
+      </div>
+      <div class="card" id="photo-box">
+        <h2>写真を差し替える</h2>
+        <p class="hint">差し替えたい写真の下から新しい写真を選んでください。</p>
+        <div id="photos" class="thumbs"></div>
+      </div>
+      <div class="card">
+        <h2>その他の修正指示</h2>
+        <p class="hint">書き換えでは足りないこと（色・配置・雰囲気・追加したい内容など）を、場所ごとに具体的に書いてください。</p>
+        <div id="notes"></div>
+        <button class="btn ng" onclick="addNote()">＋ 指示を追加</button>
+      </div>
+      <div class="card" id="dom-box">
+        <h2>希望ドメイン</h2>
+        <p class="hint">まだドメインを取得していない案件だけ変えられます。カンマ区切りで上から順に調べます。</p>
+        <input type="text" id="domains">
+        <label style="font-weight:400"><input type="checkbox" id="redo"> ドメインの取得をやり直す（入金後など）</label>
+      </div>
+      <div class="bar"><button class="btn" onclick="confirmFix()">内容を確認する</button><span id="fix-msg" class="msg"></span></div>
+    </form>
+  </div>
+</section>
+
+<dialog id="dlg"><h2 id="dlg-t"></h2><div id="dlg-b" class="sum"></div><div class="bar"><button class="btn" id="dlg-ok">送る</button><button class="btn ng" onclick="dlg.close()">戻る</button></div><p id="dlg-msg" class="msg"></p></dialog>
+
+</main>
+<script>
+const FUNC = "https://xalyazxlwseojzjihrbx.supabase.co/functions/v1/lp";
+const SHEET = "https://docs.google.com/spreadsheets/d/1C0nTqdMGVVrEf67l_J5JlCbDbK7u39693FWZ5Pl7Q2Y/edit";
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+let PIN = sessionStorage.getItem("lp-pin") || "";
+const files = { "n-logo": [], "n-photo": [] };
+let current = null, fixPhotos = {};
+
+async function call(body) {
+  const r = await fetch(FUNC, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ...body, pin: PIN }) });
+  const a = await r.json().catch(() => ({ error: "通信に失敗しました" }));
+  if (r.status === 403 && /確認番号/.test(a.error || "")) { sessionStorage.removeItem("lp-pin"); go("pin"); }
+  if (!r.ok) throw new Error(a.error || "失敗しました");
+  return a;
+}
+function go(v) {
+  for (const id of ["pin", "menu", "new", "fix"]) $("#v-" + id).classList.toggle("hide", id !== v);
+  $("#home").classList.toggle("hide", v === "menu" || v === "pin");
+  scrollTo(0, 0);
+}
+async function login() {
+  PIN = $("#pin").value.trim();
+  try { await call({ action: "ping" }); sessionStorage.setItem("lp-pin", PIN); go("menu"); }
+  catch (e) { $("#pin-msg").className = "msg err"; $("#pin-msg").textContent = e.message; }
+}
+$("#pin").addEventListener("keydown", e => { if (e.key === "Enter") login(); });
+function openSheet() { if (SHEET.startsWith("http")) open(SHEET, "_blank"); else alert("スプレッドシートの準備中です"); }
+
+// 画像を小さくしてから送る
+function shrink(file, max, type) {
+  return new Promise((ok, ng) => {
+    const img = new Image(), url = URL.createObjectURL(file);
+    img.onload = () => {
+      const s = Math.min(1, max / Math.max(img.width, img.height));
+      const c = document.createElement("canvas"); c.width = Math.round(img.width * s); c.height = Math.round(img.height * s);
+      c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+      const d = c.toDataURL(type, 0.85); URL.revokeObjectURL(url);
+      ok({ mime: type, data: d.split(",")[1], src: d });
+    };
+    img.onerror = () => ng(new Error("画像を読めませんでした"));
+    img.src = url;
+  });
+}
+async function pick(input, box, max) {
+  const role = input.dataset.role;
+  for (const f of [...input.files].slice(0, max)) {
+    const s = await shrink(f, role === "logo" ? 800 : 1600, role === "logo" ? "image/png" : "image/jpeg");
+    files[box].push({ role, ...s });
+  }
+  files[box] = files[box].slice(-max);
+  $("#" + box).innerHTML = files[box].map((x, i) => `<figure><img src="${x.src}"><figcaption>${role === "logo" ? "ロゴ" : (i === 0 ? "1枚目（メイン）" : (i + 1) + "枚目")} <a href="#" onclick="files['${box}'].splice(${i},1);this.closest('figure').remove();return false">外す</a></figcaption></figure>`).join("");
+  input.value = "";
+}
+
+// ① 新規依頼
+const LABELS = { project_name: "案件名", client: "お客様名", industry: "業種", goal: "目的", brand: "表示名", target_age: "年齢層", target_gender: "性別", area: "地域", target_pain: "悩み・欲求", service: "サービス", strengths: "強み", numbers: "実績の数字", price: "料金・条件", campaign: "特典", voices: "お客様の声", credentials: "資格など", faq: "よくある質問", flow_detail: "流れ", cta_label: "ボタン文言", cta_url: "リンク先", tel: "電話", hours: "営業時間", address: "住所", style: "型", brand_color: "ブランドカラー", mood: "雰囲気", refs: "参考LP", ng_words: "NG表現", domain1: "ドメイン第1希望", domain2: "第2希望", domain3: "第3希望", footer: "フッター表記", due: "公開希望日", disclaimer: "注意書き", memo: "その他" };
+function readNew() {
+  const f = Object.fromEntries(new FormData($("#f-new")).entries());
+  for (const k in f) f[k] = String(f[k]).trim();
+  return f;
+}
+function confirmNew() {
+  const f = readNew();
+  const miss = ["project_name", "client", "industry", "service", "cta_label", "cta_url", "domain1"].filter(k => !f[k]);
+  if (miss.length) { $("#new-msg").className = "msg err"; $("#new-msg").textContent = "入っていない必須項目：" + miss.map(k => LABELS[k]).join("、"); return; }
+  if (!/^https?:\/\//.test(f.cta_url)) { $("#new-msg").className = "msg err"; $("#new-msg").textContent = "ボタンのリンク先は https:// から始まるURLにしてください"; return; }
+  const lines = Object.entries(f).filter(([, v]) => v).map(([k, v]) => `■ ${LABELS[k] || k}\n${v}`);
+  lines.push(`■ 素材\nロゴ ${files["n-logo"].length}枚・写真 ${files["n-photo"].length}枚`);
+  showDlg("この内容で依頼しますか？", lines.join("\n\n"), async () => {
+    const domains = [f.domain1, f.domain2, f.domain3].filter(Boolean);
+    const assets = [...files["n-logo"].map(x => ({ id: "LOGO", role: "logo", mime: x.mime, data: x.data })), ...files["n-photo"].map((x, i) => ({ id: "PHOTO" + (i + 1), role: "photo", mime: x.mime, data: x.data }))];
+    const a = await call({ action: "new", form: { ...f, domains }, assets });
+    $("#f-new").reset(); files["n-logo"] = []; files["n-photo"] = []; $("#n-logo").innerHTML = ""; $("#n-photo").innerHTML = "";
+    return `受け付けました。案件番号は ${a.no} です。\n10分ほどでLINE WORKSにデザイン4案が届きます。`;
+  });
+}
+
+// ② 修正依頼
+let st = null;
+function searchSoon() { clearTimeout(st); st = setTimeout(search, 300); }
+async function search() {
+  try {
+    const a = await call({ action: "search", q: $("#q").value.trim() });
+    $("#results").innerHTML = a.items.length ? a.items.map(p => `<button class="item" onclick="openProj('${p.id}')"><span class="no">${esc(p.no)}</span><span><b>${esc(p.name)}</b><br><span class="hint">${esc(p.client || "")} ${p.url ? "・" + esc(p.url) : ""}</span></span><span class="st">${esc(p.status)}</span></button>`).join("") : '<p class="hint">見つかりませんでした</p>';
+  } catch (e) { $("#results").innerHTML = `<p class="err">${esc(e.message)}</p>`; }
+}
+const SECTIONS = [
+  ["ページの基本", [["title", "ブラウザのタブに出るタイトル"], ["brand", "表示名"], ["tag", "右上の小さなラベル"]]],
+  ["ファーストビュー（一番上）", [["catch_small", "見出しの上の小さな文"], ["headline", "大見出し（3行）", "lines"], ["highlight", "見出しの中で色を変える言葉"], ["sub", "見出しの下の説明"], ["sticker", "ステッカー（2語）", "lines"], ["big_lines", "背景の大きな飾り文字", "lines"], ["big_word", "飾りの言葉"], ["ring_text", "回る丸い文字"]]],
+  ["帯", [["band_text", "流れる帯 1"], ["band_text2", "流れる帯 2"]]],
+  ["数字のセクション", [["nums_small", "小見出し"], ["nums_h", "見出し"], ["nums_lead", "説明"], ["numbers", "大きな数字", "numbers"]]],
+  ["内容のセクション", [["work_small", "小見出し"], ["work_h", "見出し"], ["work_body", "説明"], ["bubble", "人物の吹き出し"], ["pola_a", "写真のラベル 1"], ["pola_b", "写真のラベル 2"], ["points", "要点（3つ）", "points"]]],
+  ["1日・流れのセクション", [["day_small", "小見出し"], ["day_h", "見出し"], ["day", "コマ（時間・見出し・説明）", "day"]]],
+  ["申し込みの流れ", [["flow_small", "小見出し"], ["flow_h", "見出し"], ["steps", "ステップ（1行に1つ）", "lines"]]],
+  ["よくある質問", [["faq_small", "小見出し"], ["faq_h", "見出し"], ["faq", "質問と答え", "faq"]]],
+  ["最後", [["end_h", "締めの見出し"], ["end_text", "締めの説明"], ["cta_label", "ボタンの文言"], ["cta_url", "ボタンのリンク先"], ["disclaimer", "注意書き"], ["company", "一番下の会社表記"]]],
+];
+const enc = (t, v) => t === "lines" ? (v || []).join("\n") : t === "numbers" ? (v || []).map(n => [n.label, n.value, n.unit, n.note].map(x => x ?? "").join(" | ")).join("\n") : t === "points" ? (v || []).map(n => [n.title, n.text].join(" | ")).join("\n") : t === "day" ? (v || []).map(n => [n.time, n.title, n.text].join(" | ")).join("\n") : t === "faq" ? (v || []).map(n => [n.q, n.a].join(" | ")).join("\n") : String(v ?? "");
+const dec = (t, s) => {
+  const L = s.split("\n").map(x => x.trim()).filter(Boolean), P = x => x.split("|").map(y => y.trim());
+  if (t === "lines") return L;
+  if (t === "numbers") return L.map(x => { const [label, value, unit, note] = P(x); return { label, value, unit, note }; });
+  if (t === "points") return L.map(x => { const [title, text] = P(x); return { title, text }; });
+  if (t === "day") return L.map(x => { const [time, title, text] = P(x); return { time, title, text }; });
+  if (t === "faq") return L.map(x => { const [q, a] = P(x); return { q, a }; });
+  return s;
+};
+const HINT = { numbers: "1行に「名前 | 数字 | 単位 | 補足」", points: "1行に「見出し | 説明」", day: "1行に「時間 | 見出し | 説明」", faq: "1行に「質問 | 答え」" };
+async function openProj(id) {
+  try {
+    const p = await call({ action: "get", id });
+    current = p; fixPhotos = {};
+    $("#proj").classList.remove("hide");
+    const live = p.status === "顧客確認待ち";
+    $("#proj-head").innerHTML = `<h2>${esc(p.no)}　${esc(p.name)}<span class="pill">${esc(p.status)}</span></h2><div class="hint">${esc(p.client || "")}</div>${p.url ? `<div>URL：<a href="${esc(p.url)}" target="_blank">${esc(p.url)}</a></div>` : ""}${live ? `<div class="bar"><button class="btn ok" onclick="goLive()">打ち合わせOK → 本公開する（鍵を外す）</button></div>` : ""}`;
+    const c = p.copy;
+    $("#edit-box").classList.toggle("hide", !c);
+    $("#photo-box").classList.toggle("hide", !(p.photos || []).length);
+    if (c) {
+      $("#fields").innerHTML = SECTIONS.map(([sec, fs]) => {
+        const rows = fs.filter(([k]) => k in c).map(([k, label, t]) => {
+          const v = enc(t, c[k]); const multi = t || /\n/.test(v) || String(v).length > 30;
+          return `<label>${esc(label)}${HINT[t] ? `<small>${HINT[t]}</small>` : ""}</label>${multi ? `<textarea data-k="${k}" data-t="${t || ""}" oninput="mark(this)">${esc(v)}</textarea>` : `<input type="text" data-k="${k}" data-t="" value="${esc(v)}" oninput="mark(this)">`}`;
+        }).join("");
+        return rows ? `<fieldset><legend>${esc(sec)}</legend>${rows}</fieldset>` : "";
+      }).join("");
+      for (const el of document.querySelectorAll("#fields [data-k]")) el.dataset.orig = el.value;
+    }
+    $("#photos").innerHTML = (p.photos || []).map(ph => `<figure><img src="${ph.src}" id="ph-${ph.id}"><figcaption>${ph.id.startsWith("CUT") ? "切り抜き人物 " + ph.id.slice(3) : "写真 " + ph.id.slice(3)}<br><input type="file" accept="image/*" style="width:110px;font-size:11px" onchange="replacePhoto(this,'${ph.id}')"></figcaption></figure>`).join("");
+    $("#notes").innerHTML = ""; addNote();
+    $("#domains").value = (p.domain_candidates || []).join(", ");
+    $("#dom-box").classList.toggle("hide", !!p.domain && p.status !== "ドメイン取得失敗");
+    $("#proj").scrollIntoView({ behavior: "smooth" });
+  } catch (e) { alert(e.message); }
+}
+function mark(el) { el.classList.toggle("chg", el.value !== el.dataset.orig); }
+async function replacePhoto(input, id) {
+  const f = input.files[0]; if (!f) return;
+  const cut = id.startsWith("CUT");
+  const s = await shrink(f, 1600, cut ? "image/png" : "image/jpeg");
+  fixPhotos[id] = s; $("#ph-" + id).src = s.src; $("#ph-" + id).classList.add("chg");
+}
+const NOTE_PLACES = ["全体", "ファーストビュー", "数字のセクション", "内容のセクション", "1日・流れ", "申し込みの流れ", "よくある質問", "最後", "色・フォント", "写真"];
+function addNote() {
+  const d = document.createElement("div"); d.className = "row2"; d.style.marginBottom = "8px"; d.style.gridTemplateColumns = "180px 1fr";
+  d.innerHTML = `<select>${NOTE_PLACES.map(x => `<option>${x}</option>`).join("")}</select><textarea placeholder="例：見出しの「30万円」をもっと大きく。背景の黄色を少し落ち着いた色に" style="min-height:60px"></textarea>`;
+  $("#notes").appendChild(d);
+}
+function readFix() {
+  const edits = {};
+  for (const el of document.querySelectorAll("#fields [data-k]")) if (el.value !== el.dataset.orig) edits[el.dataset.k] = dec(el.dataset.t, el.value);
+  const instructions = [...$("#notes").children].map(d => ({ section: d.querySelector("select").value, text: d.querySelector("textarea").value.trim() })).filter(x => x.text);
+  const assets = Object.entries(fixPhotos).map(([id, s]) => ({ id, role: "replace", mime: s.mime, data: s.data }));
+  const domains = $("#dom-box").classList.contains("hide") ? [] : $("#domains").value.split(/[\s,、]+/).filter(Boolean);
+  return { edits, instructions, assets, domains, redo: $("#redo").checked };
+}
+function confirmFix() {
+  const x = readFix();
+  const lines = [];
+  for (const [k, v] of Object.entries(x.edits)) lines.push(`■ 書き換え：${k}\n${typeof v === "string" ? v : JSON.stringify(v, null, 1)}`);
+  for (const n of x.instructions) lines.push(`■ 指示（${n.section}）\n${n.text}`);
+  if (x.assets.length) lines.push(`■ 写真の差し替え：${x.assets.map(a => a.id).join("、")}`);
+  const domChanged = x.domains.join(",") !== (current.domain_candidates || []).join(",");
+  if (x.domains.length && domChanged) lines.push(`■ 希望ドメイン：${x.domains.join("、")}`);
+  if (x.redo) lines.push("■ ドメインの取得をやり直す");
+  if (!lines.length) { $("#fix-msg").className = "msg err"; $("#fix-msg").textContent = "変更がありません"; return; }
+  showDlg(`${current.no} の修正を依頼しますか？`, lines.join("\n\n"), async () => {
+    const a = await call({ action: "revise", id: current.id, edits: x.edits, instructions: x.instructions, assets: x.assets, domains: domChanged ? x.domains : [], redo_domain: x.redo });
+    $("#proj").classList.add("hide");
+    return `受け付けました（${a.no}）。${a.message ? a.message + "。" : ""}修正版ができたらLINE WORKSに届きます。`;
+  });
+}
+function goLive() {
+  showDlg(`${current.no} を本公開しますか？`, `${current.url}\nの鍵（ID・パスワード）を外して、誰でも見られる状態にします。`, async () => {
+    await call({ action: "golive", id: current.id });
+    $("#proj").classList.add("hide");
+    return "受け付けました。数分で鍵を外し、LINE WORKSでお知らせします。";
+  });
+}
+
+// 確認の小窓
+const dlg = $("#dlg");
+function showDlg(title, body, run) {
+  $("#dlg-t").textContent = title; $("#dlg-b").textContent = body; $("#dlg-msg").textContent = "";
+  const ok = $("#dlg-ok"); ok.disabled = false; ok.textContent = "送る"; ok.classList.remove("hide");
+  ok.onclick = async () => {
+    ok.disabled = true; $("#dlg-msg").className = "msg"; $("#dlg-msg").textContent = "送信中…";
+    try { const m = await run(); $("#dlg-msg").className = "msg good"; $("#dlg-msg").textContent = m; ok.classList.add("hide"); }
+    catch (e) { ok.disabled = false; $("#dlg-msg").className = "msg err"; $("#dlg-msg").textContent = e.message; }
+  };
+  dlg.showModal();
+}
+
+if (PIN) call({ action: "ping" }).then(() => go("menu")).catch(() => go("pin")); else go("pin");
+</script>
+</body>
+</html>
