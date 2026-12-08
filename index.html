@@ -13,11 +13,23 @@
   button { font-size: 18px; padding: 12px 20px; border-radius: 8px; border: 0; margin: 8px 8px 0 0; cursor: pointer; }
   .ok { background: #1d9e75; color: #fff; } .ng { background: #eee; color: #222; }
   .msg { font-weight: 600; margin-top: 12px; } .err { color: #a32d2d; }
+  .lps { display: flex; gap: 10px; overflow-x: auto; padding: 6px 2px 10px; scroll-snap-type: x mandatory; }
+  .lp { flex: none; width: 46%; scroll-snap-align: start; border: 3px solid #ddd; border-radius: 10px; padding: 6px; background: #fff; text-align: left; font-size: 13px; color: #222; margin: 0; }
+  .lp.on { border-color: #1d9e75; box-shadow: 0 0 0 3px rgba(29,158,117,.25); }
+  .lp .win { height: 300px; overflow: hidden; border-radius: 6px; background: #f3f3f3; }
+  .lp img { width: 100%; display: block; }
+  .lp b { display: block; margin-top: 6px; font-size: 14px; } .lp small { color: #888; }
+  .lp .pick { display: block; margin-top: 6px; font-weight: 700; color: #1d9e75; }
+  .view { font-size: 13px; color: #1a6fd6; text-decoration: underline; background: none; padding: 4px 0; margin: 4px 0 0; }
+  #full { position: fixed; inset: 0; background: rgba(0,0,0,.85); overflow: auto; display: none; z-index: 9; }
+  #full img { width: min(100%, 420px); display: block; margin: 50px auto 30px; }
+  #full button { position: fixed; top: 10px; right: 10px; margin: 0; }
 </style>
 </head>
 <body>
 <h1 style="font-size:22px">広告の承認</h1>
 <div id="box" class="card">読み込み中…</div>
+<div id="full"><button class="ng" onclick="closeFull()">閉じる</button><img id="fullimg" alt="LPの全体"></div>
 <script>
 const FUNC = "https://xalyazxlwseojzjihrbx.supabase.co/functions/v1/approve";
 const t = new URLSearchParams(location.search).get("t") || "";
@@ -30,7 +42,9 @@ async function load() {
     const a = await r.json();
     if (!r.ok) { box.innerHTML = '<p class="err">' + esc(a.error) + '</p>'; return; }
     const bn = a.banner ? '<div class="row"><span class="label">配信するバナー</span><br><img src="' + a.banner.src + '" alt="バナー" style="width:100%;max-width:480px;border-radius:8px;margin-top:6px"></div>' : '<div class="row"><span class="label">配信するバナー</span><br><span class="err">この案件のバナーがまだありません（承認しても出稿は止まります）</span></div>';
-    const head = bn + '<div class="row"><span class="label">内容</span><br>' + esc(a.what).replace(/\n/g, "<br>") + '</div>' +
+    window.LP = a.lp; window.pick = a.lp ? (a.lp.chosen || null) : null;
+    const lpHtml = a.lp ? '<div class="row"><span class="label">使うLP（見た目で1つ選んでください。横にスクロールできます）</span><div class="lps">' + a.lp.candidates.map(c => '<div class="lp' + (pick === c.no ? ' on' : '') + '" id="lp' + c.no + '" onclick="choose(' + c.no + ')"><div class="win"><img src="' + c.src + '" alt="案' + c.no + '"></div><b>案' + c.no + '</b>' + esc(c.label) + '<br><small>AIの参考点 ' + (c.score ?? '-') + '点</small><button class="view" onclick="event.stopPropagation();openFull(' + c.no + ')">全体を見る</button><span class="pick">' + (pick === c.no ? '✓ これを使う' : '') + '</span></div>').join('') + '</div></div>' : '';
+    const head = bn + lpHtml + '<div class="row"><span class="label">内容</span><br>' + esc(a.what).replace(/\n/g, "<br>") + '</div>' +
       '<div class="row"><span class="label">金額（総額）</span><br>' + (a.amount != null ? Number(a.amount).toLocaleString() + " 円" : "未定") + '</div>' +
       '<div class="row"><span class="label">配信開始</span><br>' + fmt(a.start_at) + '</div>' +
       '<div class="row"><span class="label">リンクの期限</span><br>' + fmt(a.expires_at) + '</div>';
@@ -40,17 +54,21 @@ async function load() {
       '<div><button class="ok" onclick="decide(\'approve\')">承認する</button><button class="ng" onclick="decide(\'reject\')">差し戻す</button></div><p id="msg" class="msg"></p>';
   } catch (e) { box.innerHTML = '<p class="err">読み込みに失敗しました。通信状態を確認して、開き直してください。</p>'; }
 }
+function choose(no) { window.pick = no; (LP.candidates || []).forEach(c => { const el = document.getElementById('lp' + c.no); if (!el) return; el.classList.toggle('on', c.no === no); el.querySelector('.pick').textContent = c.no === no ? '✓ これを使う' : ''; }); }
+function openFull(no) { const c = LP.candidates.find(x => x.no === no); document.getElementById('fullimg').src = c.src; document.getElementById('full').style.display = 'block'; }
+function closeFull() { document.getElementById('full').style.display = 'none'; }
 async function decide(action) {
   const pin = document.getElementById("pin").value.trim();
   const msg = document.getElementById("msg");
   if (!pin) { msg.className = "msg err"; msg.textContent = "確認番号を入れてください"; return; }
+  if (action === "approve" && window.LP && !window.pick) { msg.className = "msg err"; msg.textContent = "使うLPを1つ選んでください"; return; }
   if (action === "approve" && !confirm("承認すると、広告の作成と配信開始まで自動で進みます。承認しますか？")) return;
   msg.className = "msg"; msg.textContent = "送信中…";
   try {
-    const r = await fetch(FUNC, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ t, action, pin }) });
+    const r = await fetch(FUNC, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ t, action, pin, lp_no: window.pick }) });
     const a = await r.json();
     if (!r.ok) { msg.className = "msg err"; msg.textContent = a.error; return; }
-    box.innerHTML = '<p class="msg">' + (a.result === "approved" ? "承認しました。広告の作成と配信開始に進みます。" : "差し戻しました。") + '</p>';
+    box.innerHTML = '<p class="msg">' + (a.result === "approved" ? "承認しました。" + (a.lp_no ? "LPは案" + a.lp_no + "を使います。" : "") + "広告の作成と配信開始に進みます。" + (a.warning ? "（" + esc(a.warning) + "）" : "") : "差し戻しました。") + '</p>';
   } catch (e) { msg.className = "msg err"; msg.textContent = "送信に失敗しました。もう一度押してください。"; }
 }
 load();
