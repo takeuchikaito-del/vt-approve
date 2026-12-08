@@ -65,11 +65,11 @@ async function load() {
     } else if (A.kind === "domain") {
       const d = A.payload || {};
       head += `<p class="hint">このドメインを取得します。承認すると購入して、サーバーに追加し、LPを鍵付きで置くところまで自動で進めます。</p>`;
-      body = `<div class="card"><div class="big">${esc(d.domain)}</div><div>初年度 <b>${yen(d.price)}</b>${d.renew != null ? `　／　2年目以降 ${yen(d.renew)}/年` : ""}${d.campaign ? "（キャンペーン価格）" : ""}</div><div class="hint">支払いはXServerのプリペイド残高から引き落とされます。</div>${(d.skipped || []).length ? `<div class="hint" style="margin-top:8px">取れなかった候補：<br>${d.skipped.map(esc).join("<br>")}</div>` : ""}</div>`;
+      body = `<div class="card"><div class="big">${esc(d.domain)}</div>${d.owned ? `<div>お持ちのドメインです（費用なし）</div>` : d.price != null ? `<div>${d.manual ? "目安 " : ""}初年度 <b>${yen(d.price)}</b>${d.renew != null ? `　／　2年目以降 ${yen(d.renew)}/年` : ""}${d.campaign ? "（キャンペーン価格）" : ""}</div>` : `<div>料金はXServerドメインの画面で確認してください</div>`}<div class="hint">${d.owned ? "承認するとサーバーに追加します。" : d.manual ? "承認したら、XServerドメインの画面でクレジットカードで取得してください。取得を見つけしだい、自動で続きを進めます。" : "支払いはXServerのプリペイド残高から引き落とされます。"}</div>${(d.skipped || []).length ? `<div class="hint" style="margin-top:8px">取れなかった候補：<br>${d.skipped.map(esc).join("<br>")}</div>` : ""}</div>`;
     }
     if (A.status !== "pending") { box.innerHTML = head + body + `<p class="msg">この件は、すでに「${A.status === "approved" ? "承認" : "差し戻し"}」済みです。</p>`; return; }
     if (A.expired) { box.innerHTML = head + body + `<p class="msg err">リンクの期限が切れています。</p>`; return; }
-    const okLabel = A.kind === "domain" ? "取得する（購入）" : A.kind === "design" ? "この案で承認" : "承認する";
+    const okLabel = A.kind === "domain" ? (A.payload.manual ? "このドメインで進める" : "取得する（購入）") : A.kind === "design" ? "この案で承認" : "承認する";
     box.innerHTML = head + body + `<div class="card"><div>確認番号</div><input id="pin" type="password" inputmode="numeric" autocomplete="off"><div><button class="btn ok" onclick="decide('approve')">${okLabel}</button><button class="btn ng" onclick="decide('reject')">${A.kind === "domain" ? "見送る" : "差し戻す"}</button></div><p id="msg" class="msg"></p></div>`;
   } catch (e) { box.innerHTML = '<p class="err">読み込みに失敗しました。通信状態を確認して開き直してください。</p>'; }
 }
@@ -83,14 +83,14 @@ async function decide(action) {
   const pin = document.getElementById("pin").value.trim(), msg = document.getElementById("msg");
   if (!pin) { msg.className = "msg err"; msg.textContent = "確認番号を入れてください"; return; }
   if (action === "approve" && A.kind === "design" && !pick) { msg.className = "msg err"; msg.textContent = "使う案を1つ選んでください"; return; }
-  if (action === "approve" && A.kind === "domain" && !confirm(`${A.payload.domain} を ${yen(A.payload.price)} で取得します。よろしいですか？`)) return;
+  if (action === "approve" && A.kind === "domain" && !A.payload.manual && !confirm(`${A.payload.domain} を ${yen(A.payload.price)} で取得します。よろしいですか？`)) return;
   msg.className = "msg"; msg.textContent = "送信中…";
   try {
     const r = await fetch(FUNC, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action: "decide", t, pin, decision: action, no: pick }) });
     const a = await r.json();
     if (!r.ok) { msg.className = "msg err"; msg.textContent = a.error; return; }
     const done = action === "approve"
-      ? (A.kind === "design" ? `案${a.no}で承認しました。次にドメインの空きと料金を調べて、LINE WORKSでお知らせします。` : A.kind === "domain" ? "承認しました。ドメインを取得して、LPを鍵付きで置くところまで進めます（数分〜数時間）。" : "承認しました。同じURLに反映します。")
+      ? (A.kind === "design" ? `案${a.no}で承認しました。次にドメインの空きと料金を調べて、LINE WORKSでお知らせします。` : A.kind === "domain" ? (A.payload.manual ? (A.payload.owned ? "承認しました。サーバーに追加して、LPを鍵付きで置くところまで進めます。" : "承認しました。XServerドメインの画面でこのドメインを取得してください。取得を見つけしだい自動で進めます。") : "承認しました。ドメインを取得して、LPを鍵付きで置くところまで進めます（数分〜数時間）。") : "承認しました。同じURLに反映します。")
       : "差し戻しました。受付ページの「修正依頼」から直したい点を送ってください。";
     box.innerHTML = `<div class="card"><p class="msg good">${done}</p></div>`;
   } catch (e) { msg.className = "msg err"; msg.textContent = "送信に失敗しました。もう一度押してください。"; }
