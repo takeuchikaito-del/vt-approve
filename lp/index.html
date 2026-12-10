@@ -128,9 +128,20 @@ dialog::backdrop{background:rgba(0,0,0,.4)}
 
   <div class="card">
     <h2>5. 申し込みボタン</h2>
+    <label>ボタンの先</label><div><label style="display:inline"><input type="radio" name="line_mode" value="なし" checked onchange="lineUI()"> フォーム・電話など（URLを入れる）</label>　<label style="display:inline"><input type="radio" name="line_mode" value="既存" onchange="lineUI()"> 今ある公式LINE</label>　<label style="display:inline"><input type="radio" name="line_mode" value="新規" onchange="lineUI()"> 公式LINEを新しく作る</label></div>
     <div class="row2">
       <div><label class="req">ボタンの文言</label><input type="text" name="cta_label" placeholder="例：無料で見積もりを相談する"></div>
-      <div><label class="req">ボタンのリンク先URL</label><input type="url" name="cta_url" placeholder="https://line.me/R/ti/p/@…  または フォームのURL"></div>
+      <div id="cta-url-box"><label class="req">ボタンのリンク先URL</label><input type="url" name="cta_url" placeholder="https://line.me/R/ti/p/@…  または フォームのURL"></div>
+    </div>
+    <div id="line-brief" style="display:none">
+      <p class="hint">公式LINEは、LPのデザインを承認したあとにメニュー画像・あいさつ・ステップ配信・自動応答まで作ります。LINE公式アカウントの開設と「つなぐ」だけ手作業です（修正依頼の画面からつなぎます）。</p>
+      <label>アカウント名</label><input type="text" name="line_account_name" placeholder="例：田中内装 採用窓口">
+      <label>メニューに置きたいボタン<small>1行に1つ（最大6つ）</small></label><textarea name="line_menu" placeholder="例：&#10;仕事内容&#10;給料・待遇&#10;よくある質問&#10;応募する&#10;電話する"></textarea>
+      <label>LINEで一番してほしい行動</label><input type="text" name="line_goal" placeholder="例：見積もり予約・面接の予約">
+      <label>ステップ配信の通数</label><select name="line_steps"><option>3</option><option selected>5</option><option>7</option></select>
+      <label>友だち追加の特典（あれば）</label><input type="text" name="line_gift" placeholder="例：見積もり時に〇〇をプレゼント（実在するものだけ）">
+      <label>言葉の雰囲気</label><input type="text" name="line_tone" placeholder="例：親しみやすく丁寧に">
+      <label>予約フォームのURL（あれば）</label><input type="url" name="line_booking_url" placeholder="https://…">
     </div>
     <div class="row3">
       <div><label>電話番号</label><input type="tel" name="tel"></div>
@@ -247,6 +258,22 @@ const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 let PIN = sessionStorage.getItem("lp-pin") || "";
 const files = { "n-logo": [], "n-photo": [], "n-ref": [], "n-logoref": [] };
+function lineUI() { const m = (document.querySelector("input[name=line_mode]:checked") || {}).value; document.getElementById("line-brief").style.display = m === "新規" ? "" : "none"; document.getElementById("cta-url-box").style.display = m === "新規" ? "none" : ""; }
+function lineBox(p) {
+  const L = p.line || {};
+  const st = L.basic_id ? `つながっています：${esc(L.bot_name || "")}（${esc(L.basic_id)}）／状態：${esc(L.status || "")}` : "まだつながっていません（LPを置く前につないでください）";
+  return `<div class="card"><h3>公式LINE</h3><p class="hint">${st}</p><details${L.basic_id ? "" : " open"}><summary>公式LINEをつなぐ</summary>
+  <ol class="hint"><li>LINE公式アカウントを作る（LINE Official Account Manager）</li><li>設定 → Messaging API →「Messaging APIを利用する」</li><li>設定 → 応答設定：「Webhook」をオン、「応答メッセージ」と「あいさつメッセージ」をオフ</li><li>LINE Developers → このチャネル →「チャネルシークレット」と「チャネルアクセストークン（長期）」を下に貼る</li></ol>
+  <label>チャネルアクセストークン（長期）</label><input type="password" id="line-token" autocomplete="off"><label>チャネルシークレット</label><input type="password" id="line-secret" autocomplete="off">
+  <div><button class="btn ok" onclick="lineConnect()">つなぐ</button></div><p id="line-msg" class="msg"></p></details></div>`;
+}
+async function lineConnect() {
+  const m = document.getElementById("line-msg"); m.textContent = "確認中…";
+  try { const a = await call({ action: "line_connect", id: current.id, token: document.getElementById("line-token").value, secret: document.getElementById("line-secret").value });
+    if (a && a.error) throw new Error(a.error);
+    m.textContent = `つなぎました：${a.name}（${a.basic_id}）` + (a.webhook ? "" : "　※Webhookの設定に失敗しました。LINE Developersで手動で設定してください");
+    document.getElementById("line-token").value = ""; document.getElementById("line-secret").value = ""; } catch (e) { m.textContent = (e && e.message) || String(e); }
+}
 function logoUI() { const have = (document.querySelector("input[name=logo_have]:checked") || {}).value, make = (document.querySelector("input[name=logo_make]:checked") || {}).value; document.getElementById("logo-up").style.display = have === "ある" ? "" : "none"; document.getElementById("logo-make").style.display = have === "ある" ? "none" : ""; document.getElementById("logo-brief").style.display = have !== "ある" && make === "制作する" ? "" : "none"; }
 let current = null, fixPhotos = {};
 
@@ -297,10 +324,11 @@ async function pick(input, box, max) {
 }
 
 // ① 新規依頼
-const LABELS = { logo_have: "ロゴの有無", logo_make: "ロゴ制作", logo_text: "ロゴの文字", logo_text_en: "ロゴの英字", logo_symbol: "マーク", logo_motif: "マークのモチーフ", logo_colors: "ロゴの色", logo_font: "ロゴの書体", logo_mood: "ロゴの雰囲気", logo_use: "ロゴを使う場所", logo_ng: "ロゴで避けたいこと", project_name: "案件名", client: "お客様名", industry: "業種", goal: "目的", brand: "表示名", target_age: "年齢層", target_gender: "性別", area: "地域", target_pain: "悩み・欲求", service: "サービス", strengths: "強み", numbers: "実績の数字", price: "料金・条件", campaign: "特典", voices: "お客様の声", credentials: "資格など", faq: "よくある質問", flow_detail: "流れ", cta_label: "ボタン文言", cta_url: "リンク先", tel: "電話", hours: "営業時間", address: "住所", style: "型", brand_color: "ブランドカラー", mood: "雰囲気", refs: "参考LP", ng_words: "NG表現", domain1: "ドメイン第1希望", domain2: "第2希望", domain3: "第3希望", footer: "フッター表記", due: "公開希望日", disclaimer: "注意書き", memo: "その他" };
+const LABELS = { line_mode: "ボタンの先", line_account_name: "LINEのアカウント名", line_menu: "LINEのメニュー", line_goal: "LINEでしてほしい行動", line_steps: "ステップ配信の通数", line_gift: "LINEの特典", line_tone: "LINEの言葉の雰囲気", line_booking_url: "予約フォーム", logo_have: "ロゴの有無", logo_make: "ロゴ制作", logo_text: "ロゴの文字", logo_text_en: "ロゴの英字", logo_symbol: "マーク", logo_motif: "マークのモチーフ", logo_colors: "ロゴの色", logo_font: "ロゴの書体", logo_mood: "ロゴの雰囲気", logo_use: "ロゴを使う場所", logo_ng: "ロゴで避けたいこと", project_name: "案件名", client: "お客様名", industry: "業種", goal: "目的", brand: "表示名", target_age: "年齢層", target_gender: "性別", area: "地域", target_pain: "悩み・欲求", service: "サービス", strengths: "強み", numbers: "実績の数字", price: "料金・条件", campaign: "特典", voices: "お客様の声", credentials: "資格など", faq: "よくある質問", flow_detail: "流れ", cta_label: "ボタン文言", cta_url: "リンク先", tel: "電話", hours: "営業時間", address: "住所", style: "型", brand_color: "ブランドカラー", mood: "雰囲気", refs: "参考LP", ng_words: "NG表現", domain1: "ドメイン第1希望", domain2: "第2希望", domain3: "第3希望", footer: "フッター表記", due: "公開希望日", disclaimer: "注意書き", memo: "その他" };
 function readNew() {
   const f = Object.fromEntries(new FormData($("#f-new")).entries());
   for (const k in f) f[k] = String(f[k]).trim();
+  if (f.line_mode === "新規") f.cta_url = "https://line.me/R/ti/p/__LINEID__"; else for (const k of Object.keys(f)) if (k.startsWith("line_") && k !== "line_mode") delete f[k];
   if (f.logo_have === "ある" || f.logo_make !== "制作する") for (const k of Object.keys(f)) if (k.startsWith("logo_") && k !== "logo_have" && k !== "logo_make") delete f[k];
   if (f.logo_have === "ある") delete f.logo_make;
   return f;
@@ -357,6 +385,7 @@ async function openProj(id) {
     const p = await call({ action: "get", id });
     current = p; fixPhotos = {};
     $("#proj").classList.remove("hide");
+    { let lb = document.getElementById("proj-line"); if (!lb) { lb = document.createElement("div"); lb.id = "proj-line"; document.getElementById("proj-head").after(lb); } lb.innerHTML = p.line_mode === "新規" ? lineBox(p) : ""; }
     const live = p.status === "顧客確認待ち";
     $("#proj-head").innerHTML = `<h2>${esc(p.no)}　${esc(p.name)}<span class="pill">${esc(p.status)}</span></h2><div class="hint">${esc(p.client || "")}</div>${p.url ? `<div>URL：<a href="${esc(p.url)}" target="_blank">${esc(p.url)}</a></div>` : ""}${live ? `<div class="bar"><button class="btn ok" onclick="goLive()">打ち合わせOK → 本公開する（鍵を外す）</button></div>` : ""}`;
     const c = p.copy;

@@ -64,6 +64,13 @@ async function load() {
       const c = A.candidates[0] || {};
       head += `<p class="hint">修正版です。確認して承認すると、同じURLに反映します。</p>`;
       body = `<div class="card one"><img src="${c.src}" alt="修正版"><button class="link" onclick="full(${c.no})">大きく見る</button></div>`;
+    } else if (A.kind === "line") {
+      const L = A.line || {}, P = L.plan || {}, R = P.richmenu || {};
+      head += `<p class="hint">公式LINEの設計です。メニュー・あいさつ・ステップ配信・自動応答を確認して承認してください。${L.basic_id ? "承認するとLINEに反映します。" : "公式LINEをつなぐと反映します。"}差し戻すと方向性を変えて作り直します。</p>`;
+      body = `<div class="card"><b>リッチメニュー（帯の文字：${esc(R.bar || "")}）</b>${L.image ? `<img src="${L.image}" style="width:100%;margin-top:6px;border-radius:6px">` : ""}<div class="hint">${(R.buttons || []).map(b => esc(b.label) + "：" + esc(b.uri || ("「" + b.text + "」と送る"))).join("<br>")}</div></div>`
+        + `<div class="card"><b>あいさつ（友だち追加の直後）</b>${(P.greeting || []).map(m => `<p style="white-space:pre-wrap">${esc(m.text)}</p>`).join("")}</div>`
+        + `<div class="card"><b>ステップ配信</b>${(P.steps || []).map(s => `<p style="white-space:pre-wrap"><b>${esc(s.day)}日後</b>\n${esc(s.text)}</p>`).join("")}</div>`
+        + `<div class="card"><b>自動応答</b>${(P.auto_replies || []).map(r => `<p style="white-space:pre-wrap"><b>${esc((r.keywords || []).join("・"))}</b>\n${esc(r.reply)}</p>`).join("")}</div>`;
     } else if (A.kind === "domain") {
       const d = A.payload || {};
       head += `<p class="hint">このドメインを取得します。承認すると購入して、サーバーに追加し、LPを鍵付きで置くところまで自動で進めます。</p>`;
