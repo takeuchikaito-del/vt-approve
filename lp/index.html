@@ -128,20 +128,9 @@ dialog::backdrop{background:rgba(0,0,0,.4)}
 
   <div class="card">
     <h2>5. 申し込みボタン</h2>
-    <label>ボタンの先</label><div><label style="display:inline"><input type="radio" name="line_mode" value="なし" checked onchange="lineUI()"> フォーム・電話など（URLを入れる）</label>　<label style="display:inline"><input type="radio" name="line_mode" value="既存" onchange="lineUI()"> 今ある公式LINE</label>　<label style="display:inline"><input type="radio" name="line_mode" value="新規" onchange="lineUI()"> 公式LINEを新しく作る</label></div>
     <div class="row2">
       <div><label class="req">ボタンの文言</label><input type="text" name="cta_label" placeholder="例：無料で見積もりを相談する"></div>
-      <div id="cta-url-box"><label class="req">ボタンのリンク先URL</label><input type="url" name="cta_url" placeholder="https://line.me/R/ti/p/@…  または フォームのURL"></div>
-    </div>
-    <div id="line-brief" style="display:none">
-      <p class="hint">公式LINEは、LPのデザインを承認したあとにメニュー画像・あいさつ・ステップ配信・自動応答まで作ります。LINE公式アカウントの開設と「つなぐ」だけ手作業です（修正依頼の画面からつなぎます）。</p>
-      <label>アカウント名</label><input type="text" name="line_account_name" placeholder="例：田中内装 採用窓口">
-      <label>メニューに置きたいボタン<small>1行に1つ（最大6つ）</small></label><textarea name="line_menu" placeholder="例：&#10;仕事内容&#10;給料・待遇&#10;よくある質問&#10;応募する&#10;電話する"></textarea>
-      <label>LINEで一番してほしい行動</label><input type="text" name="line_goal" placeholder="例：見積もり予約・面接の予約">
-      <label>ステップ配信の通数</label><select name="line_steps"><option>3</option><option selected>5</option><option>7</option></select>
-      <label>友だち追加の特典（あれば）</label><input type="text" name="line_gift" placeholder="例：見積もり時に〇〇をプレゼント（実在するものだけ）">
-      <label>言葉の雰囲気</label><input type="text" name="line_tone" placeholder="例：親しみやすく丁寧に">
-      <label>予約フォームのURL（あれば）</label><input type="url" name="line_booking_url" placeholder="https://…">
+      <div id="cta-url-box"><label>ボタンのリンク先URL<small>任意。公式LINEのURLなどがあとから届く場合は空欄で大丈夫です（修正依頼からいつでも入れられ、置いてあるLPにもすぐ反映します）</small></label><input type="url" name="cta_url" placeholder="https://line.me/R/ti/p/@…  または フォームのURL"></div>
     </div>
     <div class="row3">
       <div><label>電話番号</label><input type="tel" name="tel"></div>
@@ -258,6 +247,17 @@ const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 let PIN = sessionStorage.getItem("lp-pin") || "";
 const files = { "n-logo": [], "n-photo": [], "n-ref": [], "n-logoref": [] };
+function ctaBox(p) {
+  return `<div class="card"><h3>ボタンのリンク先</h3><p class="hint">公式LINEのURLなどが届いたらここに入れてください。LPを置いたあとでも、作り直さずにボタンだけ差し替えます（数分で反映）。</p>
+  <label>今のリンク先</label><div class="hint">${p.cta_url && /^https?:/.test(p.cta_url) ? esc(p.cta_url) : "まだありません（電話番号か仮のリンクになっています）"}</div>
+  <label>新しいリンク先URL</label><input type="url" id="cta-new" placeholder="https://line.me/R/ti/p/@…"><div><button class="btn ok" onclick="ctaSave()">差し替える</button></div><p id="cta-msg" class="msg"></p></div>`;
+}
+async function ctaSave() {
+  const m = document.getElementById("cta-msg"); const url = document.getElementById("cta-new").value.trim();
+  if (!/^https:\/\//.test(url)) { m.textContent = "https:// から始まるURLを入れてください"; return; }
+  m.textContent = "送信中…";
+  try { const a = await call({ action: "set_cta", id: current.id, url }); if (a && a.error) throw new Error(a.error); m.textContent = a.redeploy ? "受け付けました。置いてあるLPのボタンを数分で差し替えます。" : "受け付けました。LPを置くときにこのリンク先を使います。"; } catch (e) { m.textContent = (e && e.message) || String(e); }
+}
 function lineUI() { const m = (document.querySelector("input[name=line_mode]:checked") || {}).value; document.getElementById("line-brief").style.display = m === "新規" ? "" : "none"; document.getElementById("cta-url-box").style.display = m === "新規" ? "none" : ""; }
 function lineBox(p) {
   const L = p.line || {};
@@ -328,16 +328,15 @@ const LABELS = { line_mode: "ボタンの先", line_account_name: "LINEのアカ
 function readNew() {
   const f = Object.fromEntries(new FormData($("#f-new")).entries());
   for (const k in f) f[k] = String(f[k]).trim();
-  if (f.line_mode === "新規") f.cta_url = "https://line.me/R/ti/p/__LINEID__"; else for (const k of Object.keys(f)) if (k.startsWith("line_") && k !== "line_mode") delete f[k];
   if (f.logo_have === "ある" || f.logo_make !== "制作する") for (const k of Object.keys(f)) if (k.startsWith("logo_") && k !== "logo_have" && k !== "logo_make") delete f[k];
   if (f.logo_have === "ある") delete f.logo_make;
   return f;
 }
 function confirmNew() {
   const f = readNew();
-  const miss = ["project_name", "client", "industry", "service", "cta_label", "cta_url", "domain1"].filter(k => !f[k]);
+  const miss = ["project_name", "client", "industry", "service", "cta_label", "domain1"].filter(k => !f[k]);
   if (miss.length) { $("#new-msg").className = "msg err"; $("#new-msg").textContent = "入っていない必須項目：" + miss.map(k => LABELS[k]).join("、"); return; }
-  if (!/^https?:\/\//.test(f.cta_url)) { $("#new-msg").className = "msg err"; $("#new-msg").textContent = "ボタンのリンク先は https:// から始まるURLにしてください"; return; }
+  if (f.cta_url && !/^https?:\/\//.test(f.cta_url)) { $("#new-msg").className = "msg err"; $("#new-msg").textContent = "ボタンのリンク先は https:// から始まるURLにしてください"; return; }
   const lines = Object.entries(f).filter(([, v]) => v).map(([k, v]) => `■ ${LABELS[k] || k}\n${v}`);
   lines.push(`■ 素材\nロゴ ${files["n-logo"].length}枚・写真 ${files["n-photo"].length}枚・参考画面 ${files["n-ref"].length}枚・参考ロゴ ${files["n-logoref"].length}枚`);
   showDlg("この内容で依頼しますか？", lines.join("\n\n"), async () => {
@@ -385,7 +384,7 @@ async function openProj(id) {
     const p = await call({ action: "get", id });
     current = p; fixPhotos = {};
     $("#proj").classList.remove("hide");
-    { let lb = document.getElementById("proj-line"); if (!lb) { lb = document.createElement("div"); lb.id = "proj-line"; document.getElementById("proj-head").after(lb); } lb.innerHTML = p.line_mode === "新規" ? lineBox(p) : ""; }
+    { let lb = document.getElementById("proj-line"); if (!lb) { lb = document.createElement("div"); lb.id = "proj-line"; document.getElementById("proj-head").after(lb); } lb.innerHTML = ctaBox(p); }
     const live = p.status === "顧客確認待ち";
     $("#proj-head").innerHTML = `<h2>${esc(p.no)}　${esc(p.name)}<span class="pill">${esc(p.status)}</span></h2><div class="hint">${esc(p.client || "")}</div>${p.url ? `<div>URL：<a href="${esc(p.url)}" target="_blank">${esc(p.url)}</a></div>` : ""}${live ? `<div class="bar"><button class="btn ok" onclick="goLive()">打ち合わせOK → 本公開する（鍵を外す）</button></div>` : ""}`;
     const c = p.copy;
