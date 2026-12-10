@@ -154,7 +154,7 @@ dialog::backdrop{background:rgba(0,0,0,.4)}
       <div><label>ブランドカラー<small>あれば</small></label><input type="text" name="brand_color" placeholder="例：#1f6f4a（深緑）"></div>
       <div><label>雰囲気のキーワード</label><input type="text" name="mood" placeholder="例：清潔感・信頼・地元密着"></div>
     </div>
-    <label>参考にしたいLPのURL</label><textarea name="refs" placeholder="1行に1つ"></textarea>
+    <label>参考にしたいLPのURL<small>誰でも開けるページのURLを1行に1つ。画面とデザインの特徴を保存して、今後の制作にも使います</small></label><textarea name="refs" placeholder="1行に1つ"></textarea>
     <label>使ってほしくない言葉・表現</label><input type="text" name="ng_words" placeholder="例：最安・No.1（根拠がないため）">
   </div>
 
@@ -163,6 +163,7 @@ dialog::backdrop{background:rgba(0,0,0,.4)}
     <p class="hint">お客様の実際の写真があると、そのまま使います（足りない分はAIが作ります）。スマホの写真をそのまま選んで大丈夫です（自動で小さくします）。</p>
     <label>ロゴ</label><input type="file" accept="image/*" data-role="logo" onchange="pick(this,'n-logo',1)"><div id="n-logo" class="thumbs"></div>
     <label>写真<small>最大5枚。1枚目がいちばん上の大きな写真になります</small></label><input type="file" accept="image/*" multiple data-role="photo" onchange="pick(this,'n-photo',5)"><div id="n-photo" class="thumbs"></div>
+    <label>参考にしたいLPの画面（スクショ）<small>最大3枚。Googleドライブなどログインが必要なリンクは開けないので、画面を撮ってここに入れてください。参考は今後の制作のために保存されます</small></label><input type="file" accept="image/*" multiple data-role="ref" onchange="pick(this,'n-ref',3)"><div id="n-ref" class="thumbs"></div>
   </div>
 
   <div class="card">
@@ -231,7 +232,7 @@ const SHEET = "https://docs.google.com/spreadsheets/d/1C0nTqdMGVVrEf67l_J5JlCbDb
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 let PIN = sessionStorage.getItem("lp-pin") || "";
-const files = { "n-logo": [], "n-photo": [] };
+const files = { "n-logo": [], "n-photo": [], "n-ref": [] };
 let current = null, fixPhotos = {};
 
 async function call(body) {
@@ -276,7 +277,7 @@ async function pick(input, box, max) {
     files[box].push({ role, ...s });
   }
   files[box] = files[box].slice(-max);
-  $("#" + box).innerHTML = files[box].map((x, i) => `<figure><img src="${x.src}"><figcaption>${role === "logo" ? "ロゴ" : (i === 0 ? "1枚目（メイン）" : (i + 1) + "枚目")} <a href="#" onclick="files['${box}'].splice(${i},1);this.closest('figure').remove();return false">外す</a></figcaption></figure>`).join("");
+  $("#" + box).innerHTML = files[box].map((x, i) => `<figure><img src="${x.src}"><figcaption>${role === "logo" ? "ロゴ" : role === "ref" ? "参考" + (i + 1) : (i === 0 ? "1枚目（メイン）" : (i + 1) + "枚目")} <a href="#" onclick="files['${box}'].splice(${i},1);this.closest('figure').remove();return false">外す</a></figcaption></figure>`).join("");
   input.value = "";
 }
 
@@ -293,12 +294,12 @@ function confirmNew() {
   if (miss.length) { $("#new-msg").className = "msg err"; $("#new-msg").textContent = "入っていない必須項目：" + miss.map(k => LABELS[k]).join("、"); return; }
   if (!/^https?:\/\//.test(f.cta_url)) { $("#new-msg").className = "msg err"; $("#new-msg").textContent = "ボタンのリンク先は https:// から始まるURLにしてください"; return; }
   const lines = Object.entries(f).filter(([, v]) => v).map(([k, v]) => `■ ${LABELS[k] || k}\n${v}`);
-  lines.push(`■ 素材\nロゴ ${files["n-logo"].length}枚・写真 ${files["n-photo"].length}枚`);
+  lines.push(`■ 素材\nロゴ ${files["n-logo"].length}枚・写真 ${files["n-photo"].length}枚・参考画面 ${files["n-ref"].length}枚`);
   showDlg("この内容で依頼しますか？", lines.join("\n\n"), async () => {
     const domains = [f.domain1, f.domain2, f.domain3].filter(Boolean);
-    const assets = [...files["n-logo"].map(x => ({ id: "LOGO", role: "logo", mime: x.mime, data: x.data })), ...files["n-photo"].map((x, i) => ({ id: "PHOTO" + (i + 1), role: "photo", mime: x.mime, data: x.data }))];
+    const assets = [...files["n-logo"].map(x => ({ id: "LOGO", role: "logo", mime: x.mime, data: x.data })), ...files["n-photo"].map((x, i) => ({ id: "PHOTO" + (i + 1), role: "photo", mime: x.mime, data: x.data })), ...files["n-ref"].map((x, i) => ({ id: "REF" + (i + 1), role: "ref", mime: x.mime, data: x.data }))];
     const a = await call({ action: "new", form: { ...f, domains }, assets });
-    $("#f-new").reset(); files["n-logo"] = []; files["n-photo"] = []; $("#n-logo").innerHTML = ""; $("#n-photo").innerHTML = "";
+    $("#f-new").reset(); files["n-logo"] = []; files["n-photo"] = []; files["n-ref"] = []; $("#n-logo").innerHTML = ""; $("#n-photo").innerHTML = ""; $("#n-ref").innerHTML = "";
     return `受け付けました。案件番号は ${a.no} です。\n10分ほどでLINE WORKSにデザイン4案が届きます。`;
   });
 }
