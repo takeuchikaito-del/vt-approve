@@ -161,7 +161,21 @@ dialog::backdrop{background:rgba(0,0,0,.4)}
   <div class="card">
     <h2>7. 素材（あれば）</h2>
     <p class="hint">お客様の実際の写真があると、そのまま使います（足りない分はAIが作ります）。スマホの写真をそのまま選んで大丈夫です（自動で小さくします）。</p>
-    <label>ロゴ</label><input type="file" accept="image/*" data-role="logo" onchange="pick(this,'n-logo',1)"><div id="n-logo" class="thumbs"></div>
+    <label>ロゴ</label><div><label style="display:inline"><input type="radio" name="logo_have" value="ある" onchange="logoUI()"> ある</label>　<label style="display:inline"><input type="radio" name="logo_have" value="ない" onchange="logoUI()" checked> ない</label></div>
+    <div id="logo-up" style="display:none"><input type="file" accept="image/*" data-role="logo" onchange="pick(this,'n-logo',1)"><div id="n-logo" class="thumbs"></div></div>
+    <div id="logo-make"><label>ロゴを作りますか</label><div><label style="display:inline"><input type="radio" name="logo_make" value="制作する" onchange="logoUI()"> 制作する（3案から選べます）</label>　<label style="display:inline"><input type="radio" name="logo_make" value="制作しない" onchange="logoUI()" checked> 制作しない（文字で表示）</label></div></div>
+    <div id="logo-brief" style="display:none">
+      <label>ロゴに入れる文字</label><input type="text" name="logo_text" placeholder="例：田中内装">
+      <label>英字表記（あれば）</label><input type="text" name="logo_text_en" placeholder="例：TANAKA NAISO">
+      <label>マーク（シンボル）</label><select name="logo_symbol"><option>おまかせ</option><option>入れる</option><option>入れない（文字だけ）</option></select>
+      <label>マークのモチーフ</label><input type="text" name="logo_motif" placeholder="例：家の屋根・工具・頭文字のT">
+      <label>色</label><input type="text" name="logo_colors" placeholder="例：紺と黄色">
+      <label>書体の傾向</label><select name="logo_font"><option>おまかせ</option><option>ゴシック（力強い）</option><option>明朝（上品）</option><option>丸文字（やさしい）</option><option>手書き風</option></select>
+      <label>雰囲気</label><input type="text" name="logo_mood" placeholder="例：誠実・職人・地元密着">
+      <label>使う場所</label><input type="text" name="logo_use" placeholder="例：LP・看板・名刺・作業着">
+      <label>避けたいこと</label><input type="text" name="logo_ng" placeholder="例：赤は使わない">
+      <label>参考にしたいロゴ画像<small>最大3枚</small></label><input type="file" accept="image/*" multiple data-role="logo_ref" onchange="pick(this,'n-logoref',3)"><div id="n-logoref" class="thumbs"></div>
+    </div>
     <label>写真<small>最大5枚。1枚目がいちばん上の大きな写真になります</small></label><input type="file" accept="image/*" multiple data-role="photo" onchange="pick(this,'n-photo',5)"><div id="n-photo" class="thumbs"></div>
     <label>参考にしたいLPの画面（スクショ）<small>最大3枚。Googleドライブなどログインが必要なリンクは開けないので、画面を撮ってここに入れてください。参考は今後の制作のために保存されます</small></label><input type="file" accept="image/*" multiple data-role="ref" onchange="pick(this,'n-ref',3)"><div id="n-ref" class="thumbs"></div>
   </div>
@@ -232,7 +246,8 @@ const SHEET = "https://docs.google.com/spreadsheets/d/1C0nTqdMGVVrEf67l_J5JlCbDb
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 let PIN = sessionStorage.getItem("lp-pin") || "";
-const files = { "n-logo": [], "n-photo": [], "n-ref": [] };
+const files = { "n-logo": [], "n-photo": [], "n-ref": [], "n-logoref": [] };
+function logoUI() { const have = (document.querySelector("input[name=logo_have]:checked") || {}).value, make = (document.querySelector("input[name=logo_make]:checked") || {}).value; document.getElementById("logo-up").style.display = have === "ある" ? "" : "none"; document.getElementById("logo-make").style.display = have === "ある" ? "none" : ""; document.getElementById("logo-brief").style.display = have !== "ある" && make === "制作する" ? "" : "none"; }
 let current = null, fixPhotos = {};
 
 async function call(body) {
@@ -277,15 +292,17 @@ async function pick(input, box, max) {
     files[box].push({ role, ...s });
   }
   files[box] = files[box].slice(-max);
-  $("#" + box).innerHTML = files[box].map((x, i) => `<figure><img src="${x.src}"><figcaption>${role === "logo" ? "ロゴ" : role === "ref" ? "参考" + (i + 1) : (i === 0 ? "1枚目（メイン）" : (i + 1) + "枚目")} <a href="#" onclick="files['${box}'].splice(${i},1);this.closest('figure').remove();return false">外す</a></figcaption></figure>`).join("");
+  $("#" + box).innerHTML = files[box].map((x, i) => `<figure><img src="${x.src}"><figcaption>${role === "logo" ? "ロゴ" : role === "ref" ? "参考" + (i + 1) : role === "logo_ref" ? "参考ロゴ" + (i + 1) : (i === 0 ? "1枚目（メイン）" : (i + 1) + "枚目")} <a href="#" onclick="files['${box}'].splice(${i},1);this.closest('figure').remove();return false">外す</a></figcaption></figure>`).join("");
   input.value = "";
 }
 
 // ① 新規依頼
-const LABELS = { project_name: "案件名", client: "お客様名", industry: "業種", goal: "目的", brand: "表示名", target_age: "年齢層", target_gender: "性別", area: "地域", target_pain: "悩み・欲求", service: "サービス", strengths: "強み", numbers: "実績の数字", price: "料金・条件", campaign: "特典", voices: "お客様の声", credentials: "資格など", faq: "よくある質問", flow_detail: "流れ", cta_label: "ボタン文言", cta_url: "リンク先", tel: "電話", hours: "営業時間", address: "住所", style: "型", brand_color: "ブランドカラー", mood: "雰囲気", refs: "参考LP", ng_words: "NG表現", domain1: "ドメイン第1希望", domain2: "第2希望", domain3: "第3希望", footer: "フッター表記", due: "公開希望日", disclaimer: "注意書き", memo: "その他" };
+const LABELS = { logo_have: "ロゴの有無", logo_make: "ロゴ制作", logo_text: "ロゴの文字", logo_text_en: "ロゴの英字", logo_symbol: "マーク", logo_motif: "マークのモチーフ", logo_colors: "ロゴの色", logo_font: "ロゴの書体", logo_mood: "ロゴの雰囲気", logo_use: "ロゴを使う場所", logo_ng: "ロゴで避けたいこと", project_name: "案件名", client: "お客様名", industry: "業種", goal: "目的", brand: "表示名", target_age: "年齢層", target_gender: "性別", area: "地域", target_pain: "悩み・欲求", service: "サービス", strengths: "強み", numbers: "実績の数字", price: "料金・条件", campaign: "特典", voices: "お客様の声", credentials: "資格など", faq: "よくある質問", flow_detail: "流れ", cta_label: "ボタン文言", cta_url: "リンク先", tel: "電話", hours: "営業時間", address: "住所", style: "型", brand_color: "ブランドカラー", mood: "雰囲気", refs: "参考LP", ng_words: "NG表現", domain1: "ドメイン第1希望", domain2: "第2希望", domain3: "第3希望", footer: "フッター表記", due: "公開希望日", disclaimer: "注意書き", memo: "その他" };
 function readNew() {
   const f = Object.fromEntries(new FormData($("#f-new")).entries());
   for (const k in f) f[k] = String(f[k]).trim();
+  if (f.logo_have === "ある" || f.logo_make !== "制作する") for (const k of Object.keys(f)) if (k.startsWith("logo_") && k !== "logo_have" && k !== "logo_make") delete f[k];
+  if (f.logo_have === "ある") delete f.logo_make;
   return f;
 }
 function confirmNew() {
@@ -294,12 +311,12 @@ function confirmNew() {
   if (miss.length) { $("#new-msg").className = "msg err"; $("#new-msg").textContent = "入っていない必須項目：" + miss.map(k => LABELS[k]).join("、"); return; }
   if (!/^https?:\/\//.test(f.cta_url)) { $("#new-msg").className = "msg err"; $("#new-msg").textContent = "ボタンのリンク先は https:// から始まるURLにしてください"; return; }
   const lines = Object.entries(f).filter(([, v]) => v).map(([k, v]) => `■ ${LABELS[k] || k}\n${v}`);
-  lines.push(`■ 素材\nロゴ ${files["n-logo"].length}枚・写真 ${files["n-photo"].length}枚・参考画面 ${files["n-ref"].length}枚`);
+  lines.push(`■ 素材\nロゴ ${files["n-logo"].length}枚・写真 ${files["n-photo"].length}枚・参考画面 ${files["n-ref"].length}枚・参考ロゴ ${files["n-logoref"].length}枚`);
   showDlg("この内容で依頼しますか？", lines.join("\n\n"), async () => {
     const domains = [f.domain1, f.domain2, f.domain3].filter(Boolean);
-    const assets = [...files["n-logo"].map(x => ({ id: "LOGO", role: "logo", mime: x.mime, data: x.data })), ...files["n-photo"].map((x, i) => ({ id: "PHOTO" + (i + 1), role: "photo", mime: x.mime, data: x.data })), ...files["n-ref"].map((x, i) => ({ id: "REF" + (i + 1), role: "ref", mime: x.mime, data: x.data }))];
+    const assets = [...files["n-logo"].map(x => ({ id: "LOGO", role: "logo", mime: x.mime, data: x.data })), ...files["n-photo"].map((x, i) => ({ id: "PHOTO" + (i + 1), role: "photo", mime: x.mime, data: x.data })), ...files["n-ref"].map((x, i) => ({ id: "REF" + (i + 1), role: "ref", mime: x.mime, data: x.data })), ...files["n-logoref"].map((x, i) => ({ id: "LREF" + (i + 1), role: "logo_ref", mime: x.mime, data: x.data }))];
     const a = await call({ action: "new", form: { ...f, domains }, assets });
-    $("#f-new").reset(); files["n-logo"] = []; files["n-photo"] = []; files["n-ref"] = []; $("#n-logo").innerHTML = ""; $("#n-photo").innerHTML = ""; $("#n-ref").innerHTML = "";
+    $("#f-new").reset(); files["n-logo"] = []; files["n-photo"] = []; files["n-ref"] = []; files["n-logoref"] = []; $("#n-logo").innerHTML = ""; $("#n-photo").innerHTML = ""; $("#n-ref").innerHTML = ""; $("#n-logoref").innerHTML = ""; logoUI();
     return `受け付けました。案件番号は ${a.no} です。\n10分ほどでLINE WORKSにデザイン4案が届きます。`;
   });
 }

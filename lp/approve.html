@@ -33,6 +33,7 @@ input{font-size:20px;padding:8px;width:150px;letter-spacing:4px;border:1px solid
 #full button{position:fixed;top:10px;right:10px}
 .one{max-width:430px;margin:0 auto}
 .one img{width:100%;border-radius:10px;border:1px solid var(--line)}
+.logos{display:grid;gap:8px}.lg{display:flex;gap:10px;align-items:center;border:1px solid #ddd;border-radius:8px;padding:8px;background:repeating-conic-gradient(#eee 0 25%,#fff 0 50%) 0 0/16px 16px}.lg img{width:55%;height:auto}.lg span{font-size:13px}
 </style>
 </head>
 <body>
@@ -58,6 +59,7 @@ async function load() {
     if (A.kind === "design") {
       head += `<p class="hint">LPを4案作りました。タップで1つ選んで承認してください。「全体を見る」で上から下まで確認できます。AIの点数は参考です。</p>`;
       body = `<div class="card"><div class="cands">${A.candidates.map(c => `<div class="c${A.chosen_no === c.no ? " on" : ""}" id="c${c.no}" onclick="choose(${c.no})"><div class="win"><img src="${c.src}" alt="案${c.no}"></div><b>案${c.no}</b><div class="s">${esc(c.label)}<br>AIの参考点 ${c.score ?? "-"}点</div><button class="link" onclick="event.stopPropagation();full(${c.no})">全体を見る</button><div class="pick"></div></div>`).join("")}</div></div>`;
+      if (A.logos && A.logos.length) body += `<div class="card"><b>ロゴ</b><p class="hint">ロゴも作りました。使うものを1つ選んでください（LPの見本はおすすめの案で作っています。選んだロゴに差し替えて公開します）。</p><div class="logos">${A.logos.map((l, i) => `<label class="lg"><input type="radio" name="logo" value="${l.no}" ${i === 0 ? "checked" : ""}><img src="${l.src}" alt="ロゴ案${l.no}"><span><b>${esc(l.name)}</b><br><small>${esc(l.concept)}</small></span></label>`).join("")}</div></div>`;
     } else if (A.kind === "revision") {
       const c = A.candidates[0] || {};
       head += `<p class="hint">修正版です。確認して承認すると、同じURLに反映します。</p>`;
@@ -86,7 +88,7 @@ async function decide(action) {
   if (action === "approve" && A.kind === "domain" && !A.payload.manual && !confirm(`${A.payload.domain} を ${yen(A.payload.price)} で取得します。よろしいですか？`)) return;
   msg.className = "msg"; msg.textContent = "送信中…";
   try {
-    const r = await fetch(FUNC, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action: "decide", t, pin, decision: action, no: pick }) });
+    const r = await fetch(FUNC, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action: "decide", t, pin, decision: action, no: pick, logo_no: (document.querySelector("input[name=logo]:checked") || {}).value || null }) });
     const a = await r.json();
     if (!r.ok) { msg.className = "msg err"; msg.textContent = a.error; return; }
     const done = action === "approve"
