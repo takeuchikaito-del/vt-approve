@@ -79,7 +79,7 @@ async function load() {
     if (A.status !== "pending") { box.innerHTML = head + body + `<p class="msg">この件は、すでに「${A.status === "approved" ? "承認" : "差し戻し"}」済みです。</p>`; return; }
     if (A.expired) { box.innerHTML = head + body + `<p class="msg err">リンクの期限が切れています。</p>`; return; }
     const okLabel = A.kind === "domain" ? (A.payload.manual ? "このドメインで進める" : "取得する（購入）") : A.kind === "design" ? "この案で承認" : "承認する";
-    box.innerHTML = head + body + `<div class="card"><div>確認番号</div><input id="pin" type="password" inputmode="numeric" autocomplete="off"><div><button class="btn ok" onclick="decide('approve')">${okLabel}</button><button class="btn ng" onclick="decide('reject')">${A.kind === "domain" ? "見送る" : "差し戻す"}</button></div><p id="msg" class="msg"></p></div>`;
+    box.innerHTML = head + body + `<div class="card">${A.kind === "design" ? `<div>ひとことメモ（任意）</div><textarea id="note" rows="3" maxlength="500" placeholder="例：もっと明るい色がいい／写真に人を多く／案2の見出しが良い" style="width:100%;font:inherit;padding:8px;border:1px solid #ddd;border-radius:8px;margin:4px 0 10px"></textarea><div class="hint" style="font-size:12px;color:#666;margin:-6px 0 10px">差し戻す理由や好みを書くと、次からのLP作りに生かします。</div>` : ""}<div>確認番号</div><input id="pin" type="password" inputmode="numeric" autocomplete="off"><div><button class="btn ok" onclick="decide('approve')">${okLabel}</button><button class="btn ng" onclick="decide('reject')">${A.kind === "domain" ? "見送る" : "差し戻す"}</button></div><p id="msg" class="msg"></p></div>`;
   } catch (e) { box.innerHTML = '<p class="err">読み込みに失敗しました。通信状態を確認して開き直してください。</p>'; }
 }
 function choose(no) {
@@ -95,7 +95,7 @@ async function decide(action) {
   if (action === "approve" && A.kind === "domain" && !A.payload.manual && !confirm(`${A.payload.domain} を ${yen(A.payload.price)} で取得します。よろしいですか？`)) return;
   msg.className = "msg"; msg.textContent = "送信中…";
   try {
-    const r = await fetch(FUNC, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action: "decide", t, pin, decision: action, no: pick, logo_no: (document.querySelector("input[name=logo]:checked") || {}).value || null }) });
+    const r = await fetch(FUNC, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action: "decide", t, pin, decision: action, no: pick, comment: (document.getElementById("note") || {}).value || "", logo_no: (document.querySelector("input[name=logo]:checked") || {}).value || null }) });
     const a = await r.json();
     if (!r.ok) { msg.className = "msg err"; msg.textContent = a.error; return; }
     const done = action === "approve"
