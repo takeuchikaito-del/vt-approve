@@ -47,6 +47,9 @@ textarea{min-height:84px;resize:vertical}
 .list{display:grid;gap:8px;margin-top:10px}
 .item{all:unset;cursor:pointer;border:1px solid var(--line);border-radius:12px;padding:12px 14px;background:#fff;display:flex;gap:12px;align-items:center}
 .item:hover{border-color:var(--main)}
+.item .del{all:unset;cursor:pointer;font-size:12px;color:#c0392b;border:1px solid #f1c0ba;border-radius:8px;padding:3px 9px;background:#fff;white-space:nowrap}
+.item .del:hover{background:#fdecea}
+.btn.danger{background:#fff;color:#c0392b;border:1px solid #f1c0ba}
 .item .no{font-weight:700;color:var(--main);font-size:13px;min-width:64px}
 .item .st{margin-left:auto;font-size:12px;background:#eef3fd;color:var(--main);border-radius:99px;padding:2px 10px;white-space:nowrap}
 fieldset{border:1px solid var(--line);border-radius:12px;padding:6px 14px 14px;margin:12px 0}
@@ -354,8 +357,17 @@ function searchSoon() { clearTimeout(st); st = setTimeout(search, 300); }
 async function search() {
   try {
     const a = await call({ action: "search", q: $("#q").value.trim() });
-    $("#results").innerHTML = a.items.length ? a.items.map(p => `<button class="item" onclick="openProj('${p.id}')"><span class="no">${esc(p.no)}</span><span><b>${esc(p.name)}</b><br><span class="hint">${esc(p.client || "")} ${p.url ? "・" + esc(p.url) : ""}</span></span><span class="st">${esc(p.status)}</span></button>`).join("") : '<p class="hint">見つかりませんでした</p>';
+    $("#results").innerHTML = a.items.length ? a.items.map(p => `<div class="item" role="button" tabindex="0" onclick="openProj('${p.id}')"><span class="no">${esc(p.no)}</span><span><b>${esc(p.name)}</b><br><span class="hint">${esc(p.client || "")} ${p.url ? "・" + esc(p.url) : ""}</span></span><span class="st">${esc(p.status)}</span>${canRemove(p) ? `<button class="del" onclick="event.stopPropagation();removeProj('${p.id}','${esc(p.no)}')">削除</button>` : ""}</div>`).join("") : '<p class="hint">見つかりませんでした</p>';
   } catch (e) { $("#results").innerHTML = `<p class="err">${esc(e.message)}</p>`; }
+}
+const canRemove = p => !p.is_live && !["公開中", "本公開待ち"].includes(p.status);
+async function removeProj(id, no) {
+  if (!confirm(`${no} を一覧から削除します。よろしいですか？\n（制作途中の作業も止まります。間違えた場合は元に戻せます）`)) return;
+  try {
+    await call({ action: "remove", id });
+    if (current && current.id === id) { current = null; $("#proj").classList.add("hide"); }
+    search();
+  } catch (e) { alert(e.message); }
 }
 const SECTIONS = [
   ["ページの基本", [["title", "ブラウザのタブに出るタイトル"], ["brand", "表示名"], ["tag", "右上の小さなラベル"]]],
@@ -386,7 +398,7 @@ async function openProj(id) {
     $("#proj").classList.remove("hide");
     { let lb = document.getElementById("proj-line"); if (!lb) { lb = document.createElement("div"); lb.id = "proj-line"; document.getElementById("proj-head").after(lb); } lb.innerHTML = ctaBox(p); }
     const live = p.status === "顧客確認待ち";
-    $("#proj-head").innerHTML = `<h2>${esc(p.no)}　${esc(p.name)}<span class="pill">${esc(p.status)}</span></h2><div class="hint">${esc(p.client || "")}</div>${p.url ? `<div>URL：<a href="${esc(p.url)}" target="_blank">${esc(p.url)}</a></div>` : ""}${live ? `<div class="bar"><button class="btn ok" onclick="goLive()">打ち合わせOK → 本公開する（鍵を外す）</button></div>` : ""}`;
+    $("#proj-head").innerHTML = `<h2>${esc(p.no)}　${esc(p.name)}<span class="pill">${esc(p.status)}</span></h2><div class="hint">${esc(p.client || "")}</div>${p.url ? `<div>URL：<a href="${esc(p.url)}" target="_blank">${esc(p.url)}</a></div>` : ""}${live ? `<div class="bar"><button class="btn ok" onclick="goLive()">打ち合わせOK → 本公開する（鍵を外す）</button></div>` : ""}${canRemove(p) ? `<div class="bar"><button class="btn danger" onclick="removeProj('${p.id}','${esc(p.no)}')">この案件を削除する</button></div>` : ""}`;
     const c = p.copy;
     $("#edit-box").classList.toggle("hide", !c);
     $("#photo-box").classList.toggle("hide", !(p.photos || []).length);
