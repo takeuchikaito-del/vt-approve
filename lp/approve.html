@@ -31,6 +31,10 @@ input{font-size:20px;padding:8px;width:150px;letter-spacing:4px;border:1px solid
 #full{position:fixed;inset:0;background:rgba(0,0,0,.85);overflow:auto;display:none;z-index:9}
 #full img{width:min(100%,430px);display:block;margin:56px auto 30px}
 #full button{position:fixed;top:10px;right:10px}
+#live{position:fixed;inset:0;background:rgba(0,0,0,.85);display:none;z-index:10;flex-direction:column;align-items:center}
+#live .bar{width:min(100%,430px);display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 10px;color:#fff;font-size:13px}
+#live iframe{width:min(100%,390px);flex:1;border:0;background:#fff;border-radius:8px 8px 0 0}
+.link.live{margin-left:10px}
 .one{max-width:430px;margin:0 auto}
 .one img{width:100%;border-radius:10px;border:1px solid var(--line)}
 .logos{display:grid;gap:8px}.lg{display:flex;gap:10px;align-items:center;border:1px solid #ddd;border-radius:8px;padding:8px;background:repeating-conic-gradient(#eee 0 25%,#fff 0 50%) 0 0/16px 16px}.lg img{width:55%;height:auto}.lg span{font-size:13px}
@@ -40,6 +44,7 @@ input{font-size:20px;padding:8px;width:150px;letter-spacing:4px;border:1px solid
 <main>
 <div id="box">読み込み中…</div>
 </main>
+<div id="live"><div class="bar"><span>実際の画面です。スクロール・横スワイプ・よくある質問の開閉などを試せます（ボタンを押しても応募はされません）</span><button class="btn ng" onclick="closeLive()">閉じる</button></div><iframe id="liveframe" sandbox="allow-same-origin" title="LPの実際の画面"></iframe></div>
 <div id="full"><button class="btn ng" onclick="closeFull()">閉じる</button><img id="fullimg" alt="LPの全体"></div>
 <script>
 const FUNC = "https://xalyazxlwseojzjihrbx.supabase.co/functions/v1/lp";
@@ -58,12 +63,12 @@ async function load() {
     let body = "";
     if (A.kind === "design") {
       head += `<p class="hint">LPを4案作りました。タップで1つ選んで承認してください。「全体を見る」で上から下まで確認できます。AIの点数は参考です。</p>`;
-      body = `<div class="card"><div class="cands">${A.candidates.map(c => `<div class="c${A.chosen_no === c.no ? " on" : ""}" id="c${c.no}" onclick="choose(${c.no})"><div class="win"><img src="${c.src}" alt="案${c.no}"></div><b>案${c.no}</b><div class="s">${esc(c.label)}<br>AIの参考点 ${c.score ?? "-"}点</div><button class="link" onclick="event.stopPropagation();full(${c.no})">全体を見る</button><div class="pick"></div></div>`).join("")}</div></div>`;
+      body = `<div class="card"><div class="cands">${A.candidates.map(c => `<div class="c${A.chosen_no === c.no ? " on" : ""}" id="c${c.no}" onclick="choose(${c.no})"><div class="win"><img src="${c.src}" alt="案${c.no}"></div><b>案${c.no}</b><div class="s">${esc(c.label)}<br>AIの参考点 ${c.score ?? "-"}点</div><button class="link" onclick="event.stopPropagation();full(${c.no})">全体を見る</button><button class="link" onclick="event.stopPropagation();live(${c.no})">触って確認</button><div class="pick"></div></div>`).join("")}</div></div>`;
       if (A.logos && A.logos.length) body += `<div class="card"><b>ロゴ</b><p class="hint">ロゴも作りました。使うものを1つ選んでください（LPの見本はおすすめの案で作っています。選んだロゴに差し替えて公開します）。</p><div class="logos">${A.logos.map((l, i) => `<label class="lg"><input type="radio" name="logo" value="${l.no}" ${i === 0 ? "checked" : ""}><img src="${l.src}" alt="ロゴ案${l.no}"><span><b>${esc(l.name)}</b><br><small>${esc(l.concept)}</small></span></label>`).join("")}</div></div>`;
     } else if (A.kind === "revision") {
       const c = A.candidates[0] || {};
       head += `<p class="hint">修正版です。確認して承認すると、同じURLに反映します。</p>`;
-      body = `<div class="card one"><img src="${c.src}" alt="修正版"><button class="link" onclick="full(${c.no})">大きく見る</button></div>`;
+      body = `<div class="card one"><img src="${c.src}" alt="修正版"><button class="link" onclick="full(${c.no})">大きく見る</button><button class="link live" onclick="live(${c.no})">触って確認する</button></div>`;
     } else if (A.kind === "line") {
       const L = A.line || {}, P = L.plan || {}, R = P.richmenu || {};
       head += `<p class="hint">公式LINEの設計です。メニュー・あいさつ・ステップ配信・自動応答を確認して承認してください。${L.basic_id ? "承認するとLINEに反映します。" : "公式LINEをつなぐと反映します。"}差し戻すと方向性を変えて作り直します。</p>`;
@@ -86,6 +91,17 @@ function choose(no) {
   pick = no;
   for (const c of A.candidates) { const el = document.getElementById("c" + c.no); el.classList.toggle("on", c.no === no); el.querySelector(".pick").textContent = c.no === no ? "✓ これを使う" : ""; }
 }
+async function live(no) {
+  const L = document.getElementById("live"), f = document.getElementById("liveframe");
+  f.srcdoc = "<p style='font:14px sans-serif;padding:20px'>読み込み中…</p>"; L.style.display = "flex";
+  try {
+    const r = await fetch(FUNC + "?t=" + encodeURIComponent(t) + "&preview=" + encodeURIComponent(no));
+    const j = await r.json();
+    if (!r.ok) throw new Error(j.error || "読み込めませんでした");
+    f.srcdoc = j.html.replace(/<head([^>]*)>/i, '<head$1><base target="_blank">');
+  } catch (e) { f.srcdoc = "<p style='font:14px sans-serif;padding:20px'>" + esc(e.message) + "</p>"; }
+}
+function closeLive() { document.getElementById("live").style.display = "none"; document.getElementById("liveframe").srcdoc = ""; }
 function full(no) { const c = A.candidates.find(x => x.no === no); document.getElementById("fullimg").src = c.src; document.getElementById("full").style.display = "block"; }
 function closeFull() { document.getElementById("full").style.display = "none"; }
 async function decide(action) {
