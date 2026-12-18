@@ -43,6 +43,10 @@ textarea{min-height:84px;resize:vertical}
 .thumbs{display:flex;gap:10px;flex-wrap:wrap;margin-top:8px}
 .thumbs figure{margin:0;width:110px;font-size:12px;color:var(--sub)}
 .thumbs img{width:110px;height:110px;object-fit:cover;border-radius:8px;border:1px solid var(--line);background:#fafafa}
+.drive{margin-top:10px;padding:10px;border:1px dashed var(--line);border-radius:8px}
+.drive .row{display:flex;gap:8px}.drive .row input{flex:1}
+.drive select{width:110px;font-size:11px;margin-top:4px}
+.drive figure.busy img{opacity:.4}
 .msg{font-weight:700;margin-top:12px}.err{color:var(--ng)}.good{color:var(--ok)}
 .list{display:grid;gap:8px;margin-top:10px}
 .item{all:unset;cursor:pointer;border:1px solid var(--line);border-radius:12px;padding:12px 14px;background:#fff;display:flex;gap:12px;align-items:center}
@@ -180,6 +184,7 @@ dialog::backdrop{background:rgba(0,0,0,.4)}
       <label>参考にしたいロゴ画像<small>最大3枚</small></label><input type="file" accept="image/*" multiple data-role="logo_ref" onchange="pick(this,'n-logoref',3)"><div id="n-logoref" class="thumbs"></div>
     </div>
     <label>写真<small>最大5枚。1枚目がいちばん上の大きな写真になります</small></label><input type="file" accept="image/*" multiple data-role="photo" onchange="pick(this,'n-photo',5)"><div id="n-photo" class="thumbs"></div>
+    <div class="drive"><small>Googleドライブの共有リンクからも選べます（共有を「リンクを知っている全員・閲覧者」にしたフォルダかファイル）</small><div class="row"><input type="url" id="n-drive" placeholder="https://drive.google.com/drive/folders/…"><button type="button" class="btn" onclick="driveLoad('n-drive','n-drive-list','new')">読み込む</button></div><div id="n-drive-list" class="thumbs"></div></div>
     <label>参考にしたいLPの画面（スクショ）<small>最大3枚。Googleドライブなどログインが必要なリンクは開けないので、画面を撮ってここに入れてください。参考は今後の制作のために保存されます</small></label><input type="file" accept="image/*" multiple data-role="ref" onchange="pick(this,'n-ref',3)"><div id="n-ref" class="thumbs"></div>
   </div>
 
@@ -222,6 +227,7 @@ dialog::backdrop{background:rgba(0,0,0,.4)}
         <h2>写真を差し替える</h2>
         <p class="hint">差し替えたい写真の下から新しい写真を選んでください。</p>
         <div id="photos" class="thumbs"></div>
+        <div class="drive"><small>Googleドライブの共有リンクから差し替える写真を選べます（共有を「リンクを知っている全員・閲覧者」にしたフォルダかファイル）。写真の下で「どこに使うか」を選んでください。</small><div class="row"><input type="url" id="f-drive" placeholder="https://drive.google.com/drive/folders/…"><button type="button" class="btn" onclick="driveLoad('f-drive','f-drive-list','fix')">読み込む</button></div><div id="f-drive-list" class="thumbs"></div></div>
       </div>
       <div class="card">
         <h2>その他の修正指示</h2>
@@ -326,6 +332,41 @@ async function pick(input, box, max) {
   input.value = "";
 }
 
+// Googleドライブの共有リンクから写真を選ぶ
+let DRIVE = {};
+async function driveLoad(inputId, listId, mode) {
+  const url = $("#" + inputId).value.trim(), box = $("#" + listId);
+  if (!url) { alert("GoogleドライブのURLを入れてください"); return; }
+  box.innerHTML = '<p class="hint">読み込み中…（枚数が多いと少しかかります）</p>';
+  try {
+    const a = await call({ action: "drive_list", url });
+    if (!a.files.length) { box.innerHTML = '<p class="hint">画像が見つかりませんでした</p>'; return; }
+    DRIVE[listId] = a.files;
+    const slots = mode === "fix" ? ((current && current.photos) || []).map(ph => [ph.id, ph.id.startsWith("CUT") ? "切り抜き人物 " + ph.id.slice(3) : "写真 " + ph.id.slice(3)]) : [];
+    box.innerHTML = `<p class="hint" style="width:100%">${a.files.length}枚見つかりました。${mode === "fix" ? "使う写真の下で、差し替える場所を選んでください。" : "使う写真をタップしてください（最大5枚）。"}</p>` + a.files.map((f, i) => `<figure id="${listId}-${i}">${f.thumb ? `<img src="${f.thumb}" alt="">` : `<img alt="">`}<figcaption>${esc(f.name).slice(0, 24)}${mode === "fix" ? `<br><select onchange="drivePick('${listId}',${i},this.value,'${mode}')"><option value="">使わない</option>${slots.map(([id, l]) => `<option value="${id}">${esc(l)}に使う</option>`).join("")}</select>` : `<br><a href="#" onclick="drivePick('${listId}',${i},'','${mode}');return false">この写真を使う</a>`}</figcaption></figure>`).join("");
+  } catch (e) { box.innerHTML = `<p class="hint" style="color:#c0392b">${esc(e.message)}</p>`; }
+}
+async function drivePick(listId, i, slot, mode) {
+  const f = DRIVE[listId][i], fig = $("#" + listId + "-" + i);
+  if (mode === "fix" && !slot) { for (const k in fixPhotos) if (fixPhotos[k].drive === f.id) { delete fixPhotos[k]; } return; }
+  fig.classList.add("busy");
+  try {
+    const a = await call({ action: "drive_get", file: f.id });
+    const bin = atob(a.data), u8 = new Uint8Array(bin.length); for (let k = 0; k < bin.length; k++) u8[k] = bin.charCodeAt(k);
+    const file = new File([u8], a.name || "photo", { type: a.mime });
+    if (mode === "fix") {
+      const s = await shrink(file, 1600, slot.startsWith("CUT") ? "image/png" : "image/jpeg");
+      fixPhotos[slot] = { ...s, drive: f.id }; $("#ph-" + slot).src = s.src; $("#ph-" + slot).classList.add("chg");
+    } else {
+      if (files["n-photo"].length >= 5) { alert("写真は5枚までです。使わない写真を「外す」でから選んでください"); return; }
+      const s = await shrink(file, 1600, "image/jpeg");
+      files["n-photo"].push({ role: "photo", ...s });
+      $("#n-photo").innerHTML = files["n-photo"].map((x, k) => `<figure><img src="${x.src}"><figcaption>${k === 0 ? "1枚目（メイン）" : (k + 1) + "枚目"} <a href="#" onclick="files['n-photo'].splice(${k},1);this.closest('figure').remove();return false">外す</a></figcaption></figure>`).join("");
+    }
+  } catch (e) { alert(e.message); }
+  finally { fig.classList.remove("busy"); }
+}
+
 // ① 新規依頼
 const LABELS = { line_mode: "ボタンの先", line_account_name: "LINEのアカウント名", line_menu: "LINEのメニュー", line_goal: "LINEでしてほしい行動", line_steps: "ステップ配信の通数", line_gift: "LINEの特典", line_tone: "LINEの言葉の雰囲気", line_booking_url: "予約フォーム", logo_have: "ロゴの有無", logo_make: "ロゴ制作", logo_text: "ロゴの文字", logo_text_en: "ロゴの英字", logo_symbol: "マーク", logo_motif: "マークのモチーフ", logo_colors: "ロゴの色", logo_font: "ロゴの書体", logo_mood: "ロゴの雰囲気", logo_use: "ロゴを使う場所", logo_ng: "ロゴで避けたいこと", project_name: "案件名", client: "お客様名", industry: "業種", goal: "目的", brand: "表示名", target_age: "年齢層", target_gender: "性別", area: "地域", target_pain: "悩み・欲求", service: "サービス", strengths: "強み", numbers: "実績の数字", price: "料金・条件", campaign: "特典", voices: "お客様の声", credentials: "資格など", faq: "よくある質問", flow_detail: "流れ", cta_label: "ボタン文言", cta_url: "リンク先", tel: "電話", hours: "営業時間", address: "住所", style: "型", brand_color: "ブランドカラー", mood: "雰囲気", refs: "参考LP", ng_words: "NG表現", domain1: "ドメイン第1希望", domain2: "第2希望", domain3: "第3希望", footer: "フッター表記", due: "公開希望日", disclaimer: "注意書き", memo: "その他" };
 function readNew() {
@@ -394,7 +435,7 @@ const HINT = { numbers: "1行に「名前 | 数字 | 単位 | 補足」", points
 async function openProj(id) {
   try {
     const p = await call({ action: "get", id });
-    current = p; fixPhotos = {};
+    current = p; fixPhotos = {}; if ($("#f-drive-list")) $("#f-drive-list").innerHTML = "";
     $("#proj").classList.remove("hide");
     { let lb = document.getElementById("proj-line"); if (!lb) { lb = document.createElement("div"); lb.id = "proj-line"; document.getElementById("proj-head").after(lb); } lb.innerHTML = ctaBox(p); }
     const live = p.status === "顧客確認待ち";
