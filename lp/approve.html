@@ -53,7 +53,7 @@ const t = new URLSearchParams(location.search).get("t") || "";
 const box = document.getElementById("box");
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const yen = n => Number(n).toLocaleString("ja-JP") + "円";
-let A = null, pick = null;
+let A = null, pick = null, QS = [];
 async function load() {
   try {
     const r = await fetch(FUNC + "?t=" + encodeURIComponent(t));
@@ -69,7 +69,12 @@ async function load() {
     } else if (A.kind === "revision") {
       const c = A.candidates[0] || {};
       head += `<p class="hint">修正版です。確認して承認すると、同じURLに反映します。</p>`;
+      const sm = String((A.payload || {}).summary || "");
+      const parts = sm.split("【確認したいこと");
+      QS = parts[1] ? parts[1].split("\n").slice(1).map(x => x.replace(/^[・\s]+/, "").trim()).filter(Boolean) : [];
+      if (parts[0].trim()) head += `<div class="card"><b>直したこと</b><p class="hint" style="white-space:pre-wrap;margin:4px 0 0">${esc(parts[0].trim())}</p></div>`;
       body = `<div class="card one"><img src="${c.src}" alt="修正版"><button class="link" onclick="full(${c.no})">大きく見る</button><button class="link live" onclick="live(${c.no})">触って確認する</button></div>`;
+      if (QS.length) body += `<div class="card"><b>確認したいこと（この部分は直していません）</b><p class="hint">答えを書いて、下の「回答して作り直す」を押してください。回答を入れた修正版を作り直して、またお知らせします。わかる所だけでも大丈夫です。</p>${QS.map((q, i) => `<div style="margin:10px 0"><div>${i + 1}. ${esc(q)}</div><textarea id="ans${i}" rows="2" maxlength="600" placeholder="回答（空欄なら「おまかせ」として作ります）" style="width:100%;font:inherit;padding:8px;border:1px solid #ddd;border-radius:8px;margin-top:4px"></textarea></div>`).join("")}</div>`;
     } else if (A.kind === "line") {
       const L = A.line || {}, P = L.plan || {}, R = P.richmenu || {};
       head += `<p class="hint">公式LINEの設計です。メニュー・あいさつ・ステップ配信・自動応答を確認して承認してください。${L.basic_id ? "承認するとLINEに反映します。" : "公式LINEをつなぐと反映します。"}差し戻すと方向性を変えて作り直します。</p>`;
@@ -85,7 +90,7 @@ async function load() {
     if (A.status !== "pending") { box.innerHTML = head + body + `<p class="msg">この件は、すでに「${A.status === "approved" ? "承認" : "差し戻し"}」済みです。</p>`; return; }
     if (A.expired) { box.innerHTML = head + body + `<p class="msg err">リンクの期限が切れています。</p>`; return; }
     const okLabel = A.kind === "domain" ? (A.payload.manual ? "このドメインで進める" : "取得する（購入）") : A.kind === "design" ? "この案で承認" : "承認する";
-    box.innerHTML = head + body + `<div class="card">${A.kind === "design" ? `<div>ひとことメモ（任意）</div><textarea id="note" rows="3" maxlength="500" placeholder="例：もっと明るい色がいい／写真に人を多く／案2の見出しが良い" style="width:100%;font:inherit;padding:8px;border:1px solid #ddd;border-radius:8px;margin:4px 0 10px"></textarea><div class="hint" style="font-size:12px;color:#666;margin:-6px 0 10px">差し戻す理由や好みを書くと、次からのLP作りに生かします。</div>` : ""}<div>確認番号</div><input id="pin" type="password" inputmode="numeric" autocomplete="off"><div><button class="btn ok" onclick="decide('approve')">${okLabel}</button><button class="btn ng" onclick="decide('reject')">${A.kind === "domain" ? "見送る" : "差し戻す"}</button></div><p id="msg" class="msg"></p></div>`;
+    box.innerHTML = head + body + `<div class="card">${A.kind === "design" ? `<div>ひとことメモ（任意）</div><textarea id="note" rows="3" maxlength="500" placeholder="例：もっと明るい色がいい／写真に人を多く／案2の見出しが良い" style="width:100%;font:inherit;padding:8px;border:1px solid #ddd;border-radius:8px;margin:4px 0 10px"></textarea><div class="hint" style="font-size:12px;color:#666;margin:-6px 0 10px">差し戻す理由や好みを書くと、次からのLP作りに生かします。</div>` : ""}<div>確認番号</div><input id="pin" type="password" inputmode="numeric" autocomplete="off"><div><button class="btn ok" onclick="decide('approve')">${okLabel}</button><button class="btn ng" onclick="decide('reject')">${A.kind === "domain" ? "見送る" : "差し戻す"}</button>${QS.length ? `<button class="btn ok" onclick="answer()">回答して作り直す</button>` : ""}</div><p id="msg" class="msg"></p></div>`;
   } catch (e) { box.innerHTML = '<p class="err">読み込みに失敗しました。通信状態を確認して開き直してください。</p>'; }
 }
 function choose(no) {
@@ -93,6 +98,7 @@ function choose(no) {
   for (const c of A.candidates) { const el = document.getElementById("c" + c.no); el.classList.toggle("on", c.no === no); el.querySelector(".pick").textContent = c.no === no ? "✓ これを使う" : ""; }
 }
 async function live(no) {
+  if (window.innerWidth < 700) return livePage(no);
   const L = document.getElementById("live"), f = document.getElementById("liveframe");
   f.srcdoc = "<p style='font:14px sans-serif;padding:20px'>読み込み中…</p>"; L.style.display = "flex";
   try {
@@ -102,9 +108,37 @@ async function live(no) {
     f.srcdoc = j.html.replace(/<head([^>]*)>/i, '<head$1><base target="_blank">');
   } catch (e) { f.srcdoc = "<p style='font:14px sans-serif;padding:20px'>" + esc(e.message) + "</p>"; }
 }
+async function livePage(no) {
+  // スマホ：枠の中に入れると表示されない端末があるため、この画面をLPに入れ替えて見せる（上の帯から承認ページに戻れる）
+  const msg = document.getElementById("msg");
+  if (msg) { msg.className = "msg"; msg.textContent = "読み込み中…"; }
+  try {
+    const r = await fetch(FUNC + "?t=" + encodeURIComponent(t) + "&preview=" + encodeURIComponent(no));
+    const j = await r.json();
+    if (!r.ok) throw new Error(j.error || "読み込めませんでした");
+    const back = location.href.split("#")[0];
+    const bar = `<div style="position:fixed;top:0;left:0;right:0;z-index:2147483647;background:#111;color:#fff;font:13px/1.4 sans-serif;padding:8px 10px;display:flex;gap:8px;align-items:center;justify-content:space-between"><span>確認用の画面です（ボタンを押しても応募はされません）</span><a href="${back}" target="_self" style="flex:none;background:#fff;color:#111;text-decoration:none;padding:6px 12px;border-radius:6px;font-weight:bold">承認ページに戻る</a></div><div style="height:46px"></div>`;
+    let html = j.html.replace(/<head([^>]*)>/i, '<head$1><base target="_blank">');
+    html = /<body[^>]*>/i.test(html) ? html.replace(/<body([^>]*)>/i, '<body$1>' + bar) : bar + html;
+    document.open(); document.write(html); document.close();
+    window.scrollTo(0, 0);
+  } catch (e) { if (msg) { msg.className = "msg err"; msg.textContent = e.message; } else alert(e.message); }
+}
 function closeLive() { document.getElementById("live").style.display = "none"; document.getElementById("liveframe").srcdoc = ""; }
 function full(no) { const c = A.candidates.find(x => x.no === no); document.getElementById("fullimg").src = c.src; document.getElementById("full").style.display = "block"; }
 function closeFull() { document.getElementById("full").style.display = "none"; }
+async function answer() {
+  const pin = document.getElementById("pin").value.trim(), msg = document.getElementById("msg");
+  if (!pin) { msg.className = "msg err"; msg.textContent = "確認番号を入れてください"; return; }
+  const text = QS.map((q, i) => `${i + 1}. ${q}\n→ ${(document.getElementById("ans" + i).value || "").trim() || "おまかせ（いちばん自然な形で）"}`).join("\n");
+  msg.className = "msg"; msg.textContent = "送信中…";
+  try {
+    const r = await fetch(FUNC, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action: "answer", t, pin, answer: text }) });
+    const a = await r.json();
+    if (!r.ok) { msg.className = "msg err"; msg.textContent = a.error; return; }
+    box.innerHTML = `<div class="card"><p class="msg good">回答を受け取りました。回答を入れた修正版を作り直して、できたらLINE WORKSでお知らせします（数分かかります）。</p></div>`;
+  } catch (e) { msg.className = "msg err"; msg.textContent = "送信に失敗しました。もう一度押してください。"; }
+}
 async function decide(action) {
   const pin = document.getElementById("pin").value.trim(), msg = document.getElementById("msg");
   if (!pin) { msg.className = "msg err"; msg.textContent = "確認番号を入れてください"; return; }
